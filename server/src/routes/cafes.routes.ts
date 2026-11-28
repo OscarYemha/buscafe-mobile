@@ -451,6 +451,9 @@ router.get('/place/:googlePlaceId', async (req, res) => {
             // Wi-Fi y enchufes: Google no los da, salen de las reseñas.
             wifi: stats.wifi,
             powerOutlets: stats.powerOutlets,
+            vegetarianOptions: stats.vegetarianOptions,
+            veganOptions: stats.veganOptions,
+            glutenFreeOptions: stats.glutenFreeOptions,
 
             currentOpeningHours:
                 googlePlace.currentOpeningHours

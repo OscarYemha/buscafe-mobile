@@ -62,6 +62,7 @@ const seedReview = (userId: number, minutesAgo = 60, extra: object = {}) =>
         coffeeRating: 4,
         goodForWork: true,
         hasWifi: true,
+        hasVegetarianOptions: true,
         createdAt: new Date(Date.now() - minutesAgo * MINUTE),
         ...extra,
     });
@@ -132,7 +133,7 @@ describe('PATCH /reviews/:id', () =>
 
         const res = await patchReview(
             review.id,
-            { ...validEdit, foodRating: 2, hasPowerOutlets: false },
+            { ...validEdit, foodRating: 2, hasPowerOutlets: false, hasGlutenFreeOptions: true },
             me.token
         );
 
@@ -148,6 +149,8 @@ describe('PATCH /reviews/:id', () =>
             goodForWork: null,
             hasWifi: null,
             hasPowerOutlets: false,
+            hasVegetarianOptions: null,
+            hasGlutenFreeOptions: true,
             cafeId,
             userId: me.id,
         });

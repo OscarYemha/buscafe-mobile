@@ -20,6 +20,10 @@ export type CafeReview = {
     hasWifi: boolean | null;
     hasPowerOutlets: boolean | null;
 
+    hasVegetarianOptions: boolean | null;
+    hasVeganOptions: boolean | null;
+    hasGlutenFreeOptions: boolean | null;
+
     user: {
         id: number;
         name: string;
@@ -62,6 +66,10 @@ export type CafeStats = {
 
     wifi: AmenityStats;
     powerOutlets: AmenityStats;
+
+    vegetarianOptions: AmenityStats;
+    veganOptions: AmenityStats;
+    glutenFreeOptions: AmenityStats;
 
     reviews: CafeReview[];
 };
@@ -107,6 +115,10 @@ export async function getCafeStats(
                     hasWifi: true,
                     hasPowerOutlets: true,
 
+                    hasVegetarianOptions: true,
+                    hasVeganOptions: true,
+                    hasGlutenFreeOptions: true,
+
                     user: {
                         select: {
                             id: true,
@@ -150,6 +162,9 @@ export async function getCafeStats(
 
             wifi: { yesCount: 0, responsesCount: 0 },
             powerOutlets: { yesCount: 0, responsesCount: 0 },
+            vegetarianOptions: { yesCount: 0, responsesCount: 0 },
+            veganOptions: { yesCount: 0, responsesCount: 0 },
+            glutenFreeOptions: { yesCount: 0, responsesCount: 0 },
 
             reviews: [],
         };
@@ -326,6 +341,18 @@ export async function getCafeStats(
 
         powerOutlets: countAnswers(
             cafe.reviews.map((review) => review.hasPowerOutlets)
+        ),
+
+        vegetarianOptions: countAnswers(
+            cafe.reviews.map((review) => review.hasVegetarianOptions)
+        ),
+
+        veganOptions: countAnswers(
+            cafe.reviews.map((review) => review.hasVeganOptions)
+        ),
+
+        glutenFreeOptions: countAnswers(
+            cafe.reviews.map((review) => review.hasGlutenFreeOptions)
         ),
 
         reviews:

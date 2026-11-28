@@ -46,7 +46,16 @@ function hasValidReviewContent(body: Record<string, unknown>): boolean
         comment.trim() !== '' &&
         ['coffeeRating', 'foodRating', 'serviceRating', 'comfortRating', 'quietRating']
             .every((field) => isOptionalRating(body[field])) &&
-        ['goodForWork', 'goodForStudy', 'goodForDate', 'hasWifi', 'hasPowerOutlets']
+        [
+            'goodForWork',
+            'goodForStudy',
+            'goodForDate',
+            'hasWifi',
+            'hasPowerOutlets',
+            'hasVegetarianOptions',
+            'hasVeganOptions',
+            'hasGlutenFreeOptions',
+        ]
             .every((field) => isOptionalBoolean(body[field]))
     );
 }
@@ -74,6 +83,9 @@ router.post('/', requireAuth, limits.reviewsByUser, async (req: AuthenticatedReq
             goodForDate,
             hasWifi,
             hasPowerOutlets,
+            hasVegetarianOptions,
+            hasVeganOptions,
+            hasGlutenFreeOptions,
             idempotencyKey,
         } = req.body;
 
@@ -131,6 +143,9 @@ router.post('/', requireAuth, limits.reviewsByUser, async (req: AuthenticatedReq
                 goodForDate: boolean | null;
                 hasWifi: boolean | null;
                 hasPowerOutlets: boolean | null;
+                hasVegetarianOptions: boolean | null;
+                hasVeganOptions: boolean | null;
+                hasGlutenFreeOptions: boolean | null;
             }
         ): boolean =>
         {
@@ -148,7 +163,10 @@ router.post('/', requireAuth, limits.reviewsByUser, async (req: AuthenticatedReq
                 existing.goodForStudy === (goodForStudy ?? null) &&
                 existing.goodForDate === (goodForDate ?? null) &&
                 existing.hasWifi === (hasWifi ?? null) &&
-                existing.hasPowerOutlets === (hasPowerOutlets ?? null)
+                existing.hasPowerOutlets === (hasPowerOutlets ?? null) &&
+                existing.hasVegetarianOptions === (hasVegetarianOptions ?? null) &&
+                existing.hasVeganOptions === (hasVeganOptions ?? null) &&
+                existing.hasGlutenFreeOptions === (hasGlutenFreeOptions ?? null)
             );
         };
 
@@ -232,6 +250,9 @@ router.post('/', requireAuth, limits.reviewsByUser, async (req: AuthenticatedReq
                     goodForDate,
                     hasWifi,
                     hasPowerOutlets,
+                    hasVegetarianOptions,
+                    hasVeganOptions,
+                    hasGlutenFreeOptions,
                     idempotencyKey,
                 },
             });
@@ -357,6 +378,9 @@ router.patch('/:id', requireAuth, limits.reviewChangesByUser, async (req: Authen
                     goodForDate: body.goodForDate ?? null,
                     hasWifi: body.hasWifi ?? null,
                     hasPowerOutlets: body.hasPowerOutlets ?? null,
+                    hasVegetarianOptions: body.hasVegetarianOptions ?? null,
+                    hasVeganOptions: body.hasVeganOptions ?? null,
+                    hasGlutenFreeOptions: body.hasGlutenFreeOptions ?? null,
                     editedAt: isPastGracePeriod ? now : review.editedAt,
                 },
             });
