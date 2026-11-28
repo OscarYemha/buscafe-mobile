@@ -4,4 +4,6 @@ export type CafeIntent =
     | 'study'
     | 'coffee'
     | 'pet-friendly'
-    | 'food';
+    | 'food'
+    | 'veggie'
+    | 'gluten-free';

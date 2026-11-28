@@ -331,9 +331,10 @@ export default function ResultsScreen({ route, navigation }: Props)
                         </Text>
 
                         <Text style={styles.emptyText}>
-                            {intentOption
-                                ? `Aún no hay suficientes datos para recomendarte cafeterías ideales para ${intentOption.description}.`
-                                : 'No encontramos cafeterías cercanas en esta zona.'}
+                            {!intentOption
+                                ? 'No encontramos cafeterías cercanas en esta zona.'
+                                : intentOption.googleEmptyText ??
+                                    `Todavía no hay suficientes reseñas por acá. Si conocés un lugar ideal para ${intentOption.description}, contalo en tu reseña y ayudá a otras personas.`}
                         </Text>
                     </View>
                 )}
