@@ -396,6 +396,7 @@ const styles = StyleSheet.create({
     width: '47%',
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 10,
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
