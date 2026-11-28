@@ -27,6 +27,7 @@ import {
 } from '../services/avatarStorage.js';
 import { randomUUID } from 'node:crypto';
 import { PROFANITY_NAME_MESSAGE, rejectsProfanity } from '../services/profanityFilter.js';
+import { accountBlockMessage } from '../services/userModeration.js';
 
 const router = Router();
 const limits = createAuthRateLimiters();
@@ -1516,6 +1517,17 @@ router.post(
         {
             return res.status(401).json({
                 error: 'Email o contraseña incorrectos',
+            });
+        }
+
+        // Después de validar la contraseña: no revela el estado de cuentas ajenas.
+        const blockMessage = accountBlockMessage(user);
+
+        if (blockMessage)
+        {
+            return res.status(403).json({
+                error: blockMessage,
+                accountSuspended: true,
             });
         }
 

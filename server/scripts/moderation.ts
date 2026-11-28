@@ -3,17 +3,26 @@
  *
  * Uso (desde server/):
  *   read -rs PROD_DATABASE_URL && export PROD_DATABASE_URL
- *   npx tsx scripts/moderation.ts                 # lista las denunciadas
- *   npx tsx scripts/moderation.ts --restore 42    # la vuelve a mostrar
- *   npx tsx scripts/moderation.ts --delete 42     # la borra
+ *   npx tsx scripts/moderation.ts                       # reseñas y usuarios denunciados
+ *   npx tsx scripts/moderation.ts --restore 42          # vuelve a mostrar la reseña
+ *   npx tsx scripts/moderation.ts --delete 42           # borra la reseña
+ *   npx tsx scripts/moderation.ts --ban-user 7          # da de baja al usuario
+ *   npx tsx scripts/moderation.ts --unsuspend-user 7    # levanta suspensión o baja
  *
  * --restore descarta las denuncias de esa reseña: si la vuelven a
  * denunciar, empieza de cero. --delete la borra para siempre (con sus
  * denuncias).
  *
+ * Usuarios: la suspensión de 24 h es automática (services/userModeration.ts);
+ * la baja la confirma quien modera con --ban-user, que además le avisa por
+ * mail. --unsuspend-user es borrón y cuenta nueva: levanta la suspensión o
+ * la baja, y la próxima vez vuelve a empezar por la suspensión de 24 h.
+ *
  * Con la URL de la base local también funciona, para probar.
  */
+import 'dotenv/config';
 import pg from 'pg';
+import { sendAccountBannedEmail } from '../src/services/email.js';
 
 type ReportedReview = {
     id: number;
@@ -40,28 +49,39 @@ function fail(message: string): never
     process.exit(1);
 }
 
-function parseArgs(argv: string[])
+const ACTIONS = {
+    '--restore': 'restore',
+    '--delete': 'delete',
+    '--ban-user': 'ban-user',
+    '--unsuspend-user': 'unsuspend-user',
+} as const;
+
+type Action = typeof ACTIONS[keyof typeof ACTIONS];
+
+function parseArgs(argv: string[]): { action: 'list' } | { action: Action; id: number }
 {
     const [flag, rawId, ...rest] = argv;
 
     if (!flag)
     {
-        return { action: 'list' as const };
+        return { action: 'list' };
     }
 
-    if ((flag !== '--restore' && flag !== '--delete') || rest.length > 0)
+    const action = ACTIONS[flag as keyof typeof ACTIONS];
+
+    if (!action || rest.length > 0)
     {
-        fail('Uso: moderation.ts [--restore <id> | --delete <id>]');
+        fail('Uso: moderation.ts [--restore <id> | --delete <id> | --ban-user <id> | --unsuspend-user <id>]');
     }
 
     const id = Number(rawId);
 
     if (!Number.isSafeInteger(id) || id <= 0)
     {
-        fail(`"${rawId ?? ''}" no es un ID de reseña válido.`);
+        fail(`"${rawId ?? ''}" no es un ID válido.`);
     }
 
-    return { action: flag === '--restore' ? 'restore' as const : 'delete' as const, id };
+    return { action, id };
 }
 
 function connectionUrl(): string
@@ -101,6 +121,114 @@ const formatDate = (date: Date) =>
         dateStyle: 'short',
         timeStyle: 'short',
     });
+
+type ReportedUser = {
+    id: number;
+    name: string;
+    suspensionCount: number;
+    suspendedUntil: Date | null;
+    bannedAt: Date | null;
+    banReviewRequestedAt: Date | null;
+    reportersNow: number;
+    reportersTotal: number;
+    hiddenReviews: number;
+};
+
+async function listUsers(client: pg.Client)
+{
+    const { rows } = await client.query<ReportedUser>(`
+        SELECT u.id, u.name, u."suspensionCount", u."suspendedUntil", u."bannedAt",
+               u."banReviewRequestedAt",
+               COUNT(DISTINCT rr."reporterId") FILTER (
+                   WHERE u."reportsCountedSince" IS NULL OR rr."createdAt" >= u."reportsCountedSince"
+               )::int AS "reportersNow",
+               COUNT(DISTINCT rr."reporterId")::int AS "reportersTotal",
+               COUNT(DISTINCT r.id) FILTER (WHERE r."hiddenAt" IS NOT NULL)::int AS "hiddenReviews"
+        FROM "User" u
+        LEFT JOIN "Review" r ON r."userId" = u.id
+        LEFT JOIN "ReviewReport" rr ON rr."reviewId" = r.id
+        GROUP BY u.id
+        HAVING COUNT(rr.id) > 0 OR u."suspensionCount" > 0 OR u."bannedAt" IS NOT NULL
+        ORDER BY u."banReviewRequestedAt" IS NULL AND u."bannedAt" IS NULL, "reportersNow" DESC
+    `);
+
+    if (rows.length === 0)
+    {
+        console.log('No hay usuarios denunciados.');
+        return;
+    }
+
+    console.log(`Usuarios denunciados: ${rows.length}\n`);
+
+    const now = new Date();
+
+    for (const row of rows)
+    {
+        const state = row.bannedAt
+            ? `DADO DE BAJA el ${formatDate(row.bannedAt)}`
+            : row.banReviewRequestedAt
+                ? '⚠ PEDIDO DE BAJA: reincidió después de la suspensión'
+                : row.suspendedUntil && row.suspendedUntil > now
+                    ? `SUSPENDIDO hasta ${formatDate(row.suspendedUntil)}`
+                    : row.suspensionCount > 0
+                        ? `activo (${row.suspensionCount} suspensión anterior)`
+                        : 'activo';
+
+        console.log(`#${row.id} ${row.name} · ${state}`);
+        console.log(`  Personas que lo denunciaron: ${row.reportersNow} desde el último reinicio (${row.reportersTotal} en total) · reseñas ocultas: ${row.hiddenReviews}\n`);
+    }
+
+    console.log('Para resolver: --ban-user <id> (baja definitiva) o --unsuspend-user <id> (borrón y cuenta nueva).');
+}
+
+async function banUser(client: pg.Client, id: number)
+{
+    const { rows } = await client.query<{ name: string; email: string }>(
+        `UPDATE "User"
+         SET "bannedAt" = now(), "suspendedUntil" = NULL, "tokenVersion" = "tokenVersion" + 1
+         WHERE id = $1 AND "bannedAt" IS NULL
+         RETURNING name, email`,
+        [id]
+    );
+
+    if (rows.length === 0)
+    {
+        fail(`No existe el usuario #${id} o ya estaba dado de baja.`);
+    }
+
+    const user = rows[0]!;
+
+    console.log(`✔ ${user.name} (#${id}) dado de baja: se cerró su sesión y sus reseñas dejaron de mostrarse.`);
+
+    try
+    {
+        await sendAccountBannedEmail(user.email, user.name);
+        console.log('  Se le avisó por mail.');
+    }
+    catch (error)
+    {
+        console.warn(`  ⚠ No se pudo enviar el mail de aviso: ${error instanceof Error ? error.message : error}`);
+    }
+}
+
+async function unsuspendUser(client: pg.Client, id: number)
+{
+    const { rows } = await client.query<{ name: string }>(
+        `UPDATE "User"
+         SET "suspendedUntil" = NULL, "bannedAt" = NULL, "banReviewRequestedAt" = NULL,
+             "suspensionCount" = 0, "reportsCountedSince" = now()
+         WHERE id = $1
+         RETURNING name`,
+        [id]
+    );
+
+    if (rows.length === 0)
+    {
+        fail(`No existe el usuario #${id}.`);
+    }
+
+    console.log(`✔ ${rows[0]!.name} (#${id}) habilitado: puede entrar, sus reseñas vuelven a verse y las denuncias cuentan desde cero.`);
+}
 
 async function list(client: pg.Client)
 {
@@ -201,14 +329,24 @@ async function main()
         if (args.action === 'list')
         {
             await list(client);
+            console.log('\n────────────────────────────────────────\n');
+            await listUsers(client);
         }
         else if (args.action === 'restore')
         {
             await restore(client, args.id);
         }
-        else
+        else if (args.action === 'delete')
         {
             await remove(client, args.id);
+        }
+        else if (args.action === 'ban-user')
+        {
+            await banUser(client, args.id);
+        }
+        else
+        {
+            await unsuspendUser(client, args.id);
         }
     }
     finally

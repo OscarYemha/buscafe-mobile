@@ -13,6 +13,7 @@ import {
 import { createResourceRateLimiters } from '../middleware/rateLimit.js';
 import { PROFANITY_REVIEW_MESSAGE, rejectsProfanity } from '../services/profanityFilter.js';
 import { sendReviewHiddenEmail } from '../services/email.js';
+import { reviewProfileAfterReport } from '../services/userModeration.js';
 
 const router = Router();
 const limits = createResourceRateLimiters();
@@ -453,7 +454,7 @@ router.delete('/:id', requireAuth, limits.reviewChangesByUser, async (req: Authe
  * se oculta sola (hiddenAt) y se avisa por mail a MODERATION_EMAIL. Oscar
  * la revisa con scripts/moderation.ts.
  */
-export const REPORTS_TO_HIDE = 3;
+export const REPORTS_TO_HIDE = 5;
 
 const REPORT_REASONS = ['OFFENSIVE', 'SPAM', 'OFF_TOPIC', 'OTHER'] as const;
 type ReportReasonValue = typeof REPORT_REASONS[number];
@@ -496,6 +497,13 @@ async function notifyHiddenReview(reviewId: number)
     const reasons = [...new Set(review.reports.map((report) => report.reason))]
         .map((reason) => REASON_LABELS[reason as ReportReasonValue] ?? reason);
 
+    // Para ver enseguida si es alguien que reincide.
+    const authorHiddenReviews = review.userId === null
+        ? 0
+        : await prisma.review.count({
+            where: { userId: review.userId, hiddenAt: { not: null } },
+        });
+
     await sendReviewHiddenEmail(to, {
         reviewId,
         cafeName: review.cafe.name,
@@ -503,6 +511,7 @@ async function notifyHiddenReview(reviewId: number)
         rating: review.rating,
         comment: review.comment,
         reasons,
+        authorHiddenReviews,
     });
 }
 
@@ -591,6 +600,9 @@ router.post('/:id/report', requireAuth, limits.reportsByUser, async (req: Authen
                 });
             }
         }
+
+        // El perfil acumula las denuncias de todas sus reseñas.
+        await reviewProfileAfterReport(review.userId);
 
         return res.status(201).json({ reported: true });
     }

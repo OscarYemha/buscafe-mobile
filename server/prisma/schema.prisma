@@ -32,6 +32,17 @@ model User {
   passwordResetAttempts     Int       @default(0)
   tokenVersion              Int       @default(0)
 
+  // Moderación de perfiles (ver services/userModeration.ts). Con 5
+  // personas distintas que denuncian sus reseñas: primero una suspensión
+  // de 24 h; si vuelve a pasar, Oscar confirma la baja.
+  suspendedUntil        DateTime?
+  suspensionCount       Int       @default(0)
+  bannedAt              DateTime?
+  // Solo cuentan las denuncias posteriores (se reinicia al suspender).
+  reportsCountedSince   DateTime?
+  // Ya se le pidió a Oscar que decida la baja (para avisar una sola vez).
+  banReviewRequestedAt  DateTime?
+
   reviews   Review[]
   favorites Favorite[]
 

@@ -6,7 +6,11 @@ const email = vi.hoisted(() =>
     process.env.JWT_SECRET = 'test-jwt-secret';
     process.env.VERIFICATION_CODE_SECRET = 'test-verification-code-secret';
 
-    return { sendReviewHiddenEmail: vi.fn() };
+    return {
+        sendReviewHiddenEmail: vi.fn(),
+        sendAccountSuspendedEmail: vi.fn(),
+        sendModerationNotice: vi.fn(),
+    };
 });
 
 vi.mock('dotenv/config', () => ({}));
@@ -22,6 +26,8 @@ vi.mock('../services/email.js', () => ({
     sendEmailChangeVerification: vi.fn(),
     sendPasswordResetEmail: vi.fn(),
     sendReviewHiddenEmail: email.sendReviewHiddenEmail,
+    sendAccountSuspendedEmail: email.sendAccountSuspendedEmail,
+    sendModerationNotice: email.sendModerationNotice,
 }));
 
 import app from '../app.js';
@@ -67,6 +73,8 @@ beforeEach(() =>
 {
     db.reset();
     email.sendReviewHiddenEmail.mockReset();
+    email.sendAccountSuspendedEmail.mockReset().mockResolvedValue(undefined);
+    email.sendModerationNotice.mockReset().mockResolvedValue(undefined);
     process.env.MODERATION_EMAIL = 'moderacion@example.com';
 });
 
@@ -148,6 +156,7 @@ describe('POST /reviews/:id/report', () =>
             rating: 1,
             comment: 'Comentario problemático',
             reasons: ['Lenguaje ofensivo', 'Spam o publicidad'],
+            authorHiddenReviews: 1,
         });
 
         // Una cuarta denuncia no vuelve a avisar.

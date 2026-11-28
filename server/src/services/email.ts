@@ -249,6 +249,8 @@ export type HiddenReviewNotice = {
     rating: number;
     comment: string;
     reasons: string[];
+    /** Cuántas reseñas ocultas tiene el autor (contando esta). */
+    authorHiddenReviews: number;
 };
 
 /*
@@ -271,7 +273,8 @@ export const sendReviewHiddenEmail =
                         <b>Café:</b> ${escapeHtml(notice.cafeName)}<br>
                         <b>Autor:</b> ${escapeHtml(notice.authorName ?? 'Usuario eliminado')}<br>
                         <b>Puntaje:</b> ${notice.rating}/5<br>
-                        <b>Motivos:</b> ${reasons}
+                        <b>Motivos:</b> ${reasons}<br>
+                        <b>Reseñas ocultas de este usuario:</b> ${notice.authorHiddenReviews}
                     </p>
                     <blockquote style="border-left: 3px solid #E8D9C7; margin: 0; padding-left: 12px;">
                         ${escapeHtml(notice.comment)}
@@ -291,4 +294,97 @@ export const sendReviewHiddenEmail =
                 `No se pudo enviar el email: ${error.message}`
             );
         }
+    };
+
+/** Mail simple para el usuario: título y párrafos, sin código. */
+function createNoticeTemplate(title: string, paragraphs: string[]): string
+{
+    const body = paragraphs
+        .map((text) => `<p style="margin: 0 0 14px; font-size: 15px; line-height: 22px; color: #5C4536;">${escapeHtml(text)}</p>`)
+        .join('');
+
+    return `
+        <!DOCTYPE html>
+        <html lang="es">
+            <body style="margin: 0; padding: 20px 16px; background-color: #F8F1E7; font-family: Arial, Helvetica, sans-serif;">
+                <div style="max-width: 520px; margin: 0 auto; background-color: #FFFFFF; border-radius: 18px; border: 1px solid #E8D9C7; padding: 24px 28px;">
+                    <h1 style="margin: 0 0 16px; font-size: 20px; color: #4A2416;">${escapeHtml(title)}</h1>
+                    ${body}
+                </div>
+            </body>
+        </html>
+    `;
+}
+
+async function sendOrThrow(message: Parameters<typeof resend.emails.send>[0])
+{
+    const { error } = await resend.emails.send(message);
+
+    if (error)
+    {
+        throw new Error(`No se pudo enviar el email: ${error.message}`);
+    }
+}
+
+export const sendAccountSuspendedEmail =
+    async (email: string, name: string, untilText: string) =>
+        sendOrThrow({
+            from: 'BusCafé <onboarding@resend.dev>',
+            to: email,
+            subject: 'Tu cuenta de BusCafé está suspendida por 24 horas',
+            html: createNoticeTemplate('Tu cuenta está suspendida', [
+                `Hola, ${name}.`,
+                'Varias personas de la comunidad denunciaron tus reseñas por incumplir las normas de BusCafé, así que suspendimos tu cuenta por 24 horas.',
+                `Vas a poder volver a entrar el ${untilText} (hora de Argentina).`,
+                'Si vuelve a pasar, tu cuenta se dará de baja definitivamente.',
+            ]),
+        });
+
+export const sendAccountBannedEmail =
+    async (email: string, name: string) =>
+        sendOrThrow({
+            from: 'BusCafé <onboarding@resend.dev>',
+            to: email,
+            subject: 'Tu cuenta de BusCafé fue dada de baja',
+            html: createNoticeTemplate('Tu cuenta fue dada de baja', [
+                `Hola, ${name}.`,
+                'Después de una suspensión anterior, tus reseñas volvieron a recibir denuncias de la comunidad por incumplir las normas de BusCafé.',
+                'Por eso dimos de baja tu cuenta de forma definitiva: ya no vas a poder entrar y tus reseñas dejaron de mostrarse.',
+            ]),
+        });
+
+export type ModerationNotice = {
+    subject: string;
+    intro: string;
+    reviews: { id: number; cafe: string; comment: string; hidden: boolean; reports: number }[];
+    commands: string[];
+};
+
+/** Aviso a quien modera sobre un perfil: resumen de sus reseñas denunciadas. */
+export const sendModerationNotice =
+    async (to: string, notice: ModerationNotice) =>
+    {
+        const reviews = notice.reviews
+            .map((review) => `
+                <li style="margin-bottom: 10px;">
+                    <b>#${review.id}</b> · ${escapeHtml(review.cafe)} · ${review.reports} denuncia(s)${review.hidden ? ' · OCULTA' : ''}<br>
+                    <i>${escapeHtml(review.comment)}</i>
+                </li>`)
+            .join('');
+
+        const commands = notice.commands
+            .map((command) => `<code>${escapeHtml(command)}</code>`)
+            .join('<br>');
+
+        await sendOrThrow({
+            from: 'BusCafé <onboarding@resend.dev>',
+            to,
+            subject: notice.subject,
+            html: `
+                <p>${escapeHtml(notice.intro)}</p>
+                <p><b>Reseñas denunciadas:</b></p>
+                <ul>${reviews || '<li>(ninguna)</li>'}</ul>
+                <p>Desde server/:<br>${commands}</p>
+            `,
+        });
     };
