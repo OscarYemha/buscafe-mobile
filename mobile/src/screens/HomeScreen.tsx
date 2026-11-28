@@ -390,22 +390,27 @@ const styles = StyleSheet.create({
     gap: 12,
   },
 
+  // Ícono al costado del texto: con 8 opciones, las tarjetas más bajas
+  // ocupan menos que las 6 de antes con el ícono arriba.
   optionCard: {
     width: '47%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
-    paddingVertical: 18,
+    paddingVertical: 13,
     paddingHorizontal: 14,
     borderWidth: 1,
     borderColor: '#E8D9C7',
   },
 
   optionIcon: {
-    fontSize: 24,
-    marginBottom: 8,
+    fontSize: 22,
   },
 
   optionText: {
+    flexShrink: 1,
     fontSize: 15,
     fontWeight: '600',
     color: '#4A2416',

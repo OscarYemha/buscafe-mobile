@@ -10,7 +10,13 @@ import { isValidGooglePlaceId } from '../services/cafes.js';
 import { mapGooglePlaceToCafeSummary } from '../services/cafeMapper.js';
 import { calculateDistanceKm } from '../utils/distance.js';
 import { getCafeStats } from '../services/cafeStats.js';
-import { filterCafesByRecommendation, filterCafesByRating, filterPetFriendlyCafes } from '../services/cafeRanking.js';
+import {
+    filterCafesByRating,
+    filterCafesByRecommendation,
+    filterGlutenFreeCafes,
+    filterPetFriendlyCafes,
+    filterVeggieCafes,
+} from '../services/cafeRanking.js';
 
 const router = Router();
 
@@ -107,6 +113,10 @@ router.get('/nearby', async (req, res) => {
                         foodRatingsCount:
                             stats.foodRatingsCount,
 
+                    vegetarianOptions: stats.vegetarianOptions,
+                    veganOptions: stats.veganOptions,
+                    glutenFreeOptions: stats.glutenFreeOptions,
+
                     distanceKm: calculateDistanceKm(
                         latitude,
                         longitude,
@@ -152,6 +162,16 @@ router.get('/nearby', async (req, res) => {
                 filterPetFriendlyCafes(cafes);
 
             return res.json(filteredCafes);
+        }
+
+        if (intent === 'veggie')
+        {
+            return res.json(filterVeggieCafes(cafes));
+        }
+
+        if (intent === 'gluten-free')
+        {
+            return res.json(filterGlutenFreeCafes(cafes));
         }
 
         cafes.sort((a, b) => {

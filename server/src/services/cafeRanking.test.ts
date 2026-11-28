@@ -1,9 +1,12 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+    communitySaysYes,
     filterCafesByRecommendation,
     filterCafesByRating,
+    filterGlutenFreeCafes,
     filterPetFriendlyCafes,
+    filterVeggieCafes,
 } from './cafeRanking';
 
 const createCafe = (overrides: Record<string, unknown> = {}) => ({
@@ -148,5 +151,40 @@ describe('cafeRanking', () => {
 
         expect(foodResult).toHaveLength(1);
         expect(foodResult[0]?.foodRatingsCount).toBe(5);
+    });
+});
+
+describe('opciones de comida', () => {
+    const answers = (yesCount: number, responsesCount: number) => ({ yesCount, responsesCount });
+
+    it('la comunidad dice que sí con al menos 2 respuestas y 70 % de sí', () => {
+        expect(communitySaysYes(answers(2, 2))).toBe(true);
+        expect(communitySaysYes(answers(7, 10))).toBe(true);
+        expect(communitySaysYes(answers(1, 1))).toBe(false);
+        expect(communitySaysYes(answers(6, 10))).toBe(false);
+        expect(communitySaysYes(answers(0, 0))).toBe(false);
+        expect(communitySaysYes(undefined)).toBe(false);
+    });
+
+    it('veggie: Google o la comunidad (vegetariana o vegana), ordenados por distancia', () => {
+        const cafes = [
+            createCafe({ distanceKm: 3, servesVegetarianFood: true }),
+            createCafe({ distanceKm: 1, veganOptions: answers(2, 2) }),
+            createCafe({ distanceKm: 2, vegetarianOptions: answers(3, 4) }),
+            createCafe({ distanceKm: 0.5, vegetarianOptions: answers(1, 1) }),
+            createCafe({ distanceKm: 0.2, servesVegetarianFood: false }),
+        ];
+
+        expect(filterVeggieCafes(cafes).map((cafe) => cafe.distanceKm)).toEqual([1, 2, 3]);
+    });
+
+    it('sin TACC: solo la comunidad', () => {
+        const cafes = [
+            createCafe({ distanceKm: 2, glutenFreeOptions: answers(2, 2) }),
+            createCafe({ distanceKm: 1, glutenFreeOptions: answers(1, 3) }),
+            createCafe({ distanceKm: 0.5, servesVegetarianFood: true }),
+        ];
+
+        expect(filterGlutenFreeCafes(cafes).map((cafe) => cafe.distanceKm)).toEqual([2]);
     });
 });
