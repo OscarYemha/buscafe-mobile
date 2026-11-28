@@ -80,6 +80,12 @@ model Review {
   hasWifi         Boolean?
   hasPowerOutlets Boolean?
 
+  // Opciones de comida según la comunidad. Google solo da vegetariano, y
+  // para pocos lugares.
+  hasVegetarianOptions Boolean?
+  hasVeganOptions      Boolean?
+  hasGlutenFreeOptions Boolean?
+
   idempotencyKey String? @unique @db.Uuid
 
   userId Int?
