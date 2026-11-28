@@ -43,6 +43,10 @@ type ReviewValues = {
 
     hasWifi: boolean | null;
     hasPowerOutlets: boolean | null;
+
+    hasVegetarianOptions: boolean | null;
+    hasVeganOptions: boolean | null;
+    hasGlutenFreeOptions: boolean | null;
 };
 
 const EMPTY_VALUES: ReviewValues = {
@@ -61,6 +65,10 @@ const EMPTY_VALUES: ReviewValues = {
 
     hasWifi: null,
     hasPowerOutlets: null,
+
+    hasVegetarianOptions: null,
+    hasVeganOptions: null,
+    hasGlutenFreeOptions: null,
 };
 
 const pickValues = (source: ReviewValues): ReviewValues => ({
@@ -79,6 +87,10 @@ const pickValues = (source: ReviewValues): ReviewValues => ({
 
     hasWifi: source.hasWifi,
     hasPowerOutlets: source.hasPowerOutlets,
+
+    hasVegetarianOptions: source.hasVegetarianOptions,
+    hasVeganOptions: source.hasVeganOptions,
+    hasGlutenFreeOptions: source.hasGlutenFreeOptions,
 });
 
 export default function AddReviewScreen({ route, navigation }: Props) {
@@ -140,6 +152,9 @@ export default function AddReviewScreen({ route, navigation }: Props) {
         goodForDate,
         hasWifi,
         hasPowerOutlets,
+        hasVegetarianOptions,
+        hasVeganOptions,
+        hasGlutenFreeOptions,
     } = values;
 
     const canSubmit =
@@ -180,7 +195,10 @@ export default function AddReviewScreen({ route, navigation }: Props) {
             | 'goodForStudy'
             | 'goodForDate'
             | 'hasWifi'
-            | 'hasPowerOutlets',
+            | 'hasPowerOutlets'
+            | 'hasVegetarianOptions'
+            | 'hasVeganOptions'
+            | 'hasGlutenFreeOptions',
         value: boolean | null
     ) => updateField(field, value);
 
@@ -191,7 +209,10 @@ export default function AddReviewScreen({ route, navigation }: Props) {
             | 'goodForStudy'
             | 'goodForDate'
             | 'hasWifi'
-            | 'hasPowerOutlets',
+            | 'hasPowerOutlets'
+            | 'hasVegetarianOptions'
+            | 'hasVeganOptions'
+            | 'hasGlutenFreeOptions',
         value: boolean | null
     ) => {
         return (
@@ -328,6 +349,10 @@ export default function AddReviewScreen({ route, navigation }: Props) {
 
         hasWifi: hasWifi ?? undefined,
         hasPowerOutlets: hasPowerOutlets ?? undefined,
+
+        hasVegetarianOptions: hasVegetarianOptions ?? undefined,
+        hasVeganOptions: hasVeganOptions ?? undefined,
+        hasGlutenFreeOptions: hasGlutenFreeOptions ?? undefined,
     };
 
     const handleSessionExpired = async (message: string, extra: string) =>
@@ -728,6 +753,33 @@ export default function AddReviewScreen({ route, navigation }: Props) {
                             '🔌 ¿Hay enchufes disponibles?',
                             'hasPowerOutlets',
                             hasPowerOutlets
+                        )}
+                    </View>
+                    <View style={styles.recommendationsSection}>
+                        <Text style={styles.label}>
+                            Opciones de comida
+                        </Text>
+
+                        <Text style={styles.optionalText}>
+                            Estas respuestas son opcionales.
+                        </Text>
+
+                        {renderRecommendation(
+                            '🌱 ¿Tiene opciones vegetarianas?',
+                            'hasVegetarianOptions',
+                            hasVegetarianOptions
+                        )}
+
+                        {renderRecommendation(
+                            '🥑 ¿Tiene opciones veganas?',
+                            'hasVeganOptions',
+                            hasVeganOptions
+                        )}
+
+                        {renderRecommendation(
+                            '🌾 ¿Tiene opciones sin TACC?',
+                            'hasGlutenFreeOptions',
+                            hasGlutenFreeOptions
                         )}
                     </View>
                     <View

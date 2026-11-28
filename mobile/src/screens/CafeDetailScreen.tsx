@@ -329,6 +329,10 @@ export default function CafeDetailScreen({ route, navigation }: Props)
     const wifiLabel = describeAmenity(cafe.wifi);
     const powerOutletsLabel = describeAmenity(cafe.powerOutlets);
 
+    const vegetarianLabel = describeAmenity(cafe.vegetarianOptions);
+    const veganLabel = describeAmenity(cafe.veganOptions);
+    const glutenFreeLabel = describeAmenity(cafe.glutenFreeOptions);
+
     return (
         <SafeAreaView
             style={styles.container}
@@ -594,6 +598,36 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                         {powerOutletsLabel && (
                             <Text style={styles.communityRating}>
                                 🔌 Enchufes: {powerOutletsLabel}
+                            </Text>
+                        )}
+                    </View>
+                )}
+
+                {(vegetarianLabel || veganLabel || glutenFreeLabel) && (
+                    <View style={styles.section}>
+                        <Text style={styles.sectionTitle}>
+                            Opciones de comida
+                        </Text>
+                        {vegetarianLabel && (
+                            <Text style={styles.communityRating}>
+                                🌱 Vegetariana: {vegetarianLabel}
+                            </Text>
+                        )}
+                        {veganLabel && (
+                            <Text style={styles.communityRating}>
+                                🥑 Vegana: {veganLabel}
+                            </Text>
+                        )}
+                        {glutenFreeLabel && (
+                            <Text style={styles.communityRating}>
+                                🌾 Sin TACC: {glutenFreeLabel}
+                            </Text>
+                        )}
+                        {/* Para celíacos no alcanza con que haya algo sin gluten. */}
+                        {glutenFreeLabel && (
+                            <Text style={styles.communityNote}>
+                                Según la comunidad. Si tenés celiaquía, consultá en
+                                el local por la contaminación cruzada.
                             </Text>
                         )}
                     </View>
@@ -1157,6 +1191,13 @@ const styles = StyleSheet.create({
         marginTop: 6,
         fontSize: 15,
         color: '#6B3A22',
+    },
+
+    communityNote: {
+        marginTop: 6,
+        fontSize: 12,
+        lineHeight: 17,
+        color: '#9A8578',
     },
 
     communityRecommendations: {

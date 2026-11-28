@@ -27,6 +27,10 @@ type ReviewDraft = {
 
     hasWifi: boolean | null;
     hasPowerOutlets: boolean | null;
+
+    hasVegetarianOptions: boolean | null;
+    hasVeganOptions: boolean | null;
+    hasGlutenFreeOptions: boolean | null;
 };
 
 type PublicationAttempt = {
@@ -70,6 +74,10 @@ const initialDraft: ReviewDraft = {
 
     hasWifi: null,
     hasPowerOutlets: null,
+
+    hasVegetarianOptions: null,
+    hasVeganOptions: null,
+    hasGlutenFreeOptions: null,
 };
 
 const initialState: StoredDraft = {

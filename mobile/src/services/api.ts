@@ -190,6 +190,10 @@ export type CreateReviewData = {
     hasWifi?: boolean;
     hasPowerOutlets?: boolean;
 
+    hasVegetarianOptions?: boolean;
+    hasVeganOptions?: boolean;
+    hasGlutenFreeOptions?: boolean;
+
     idempotencyKey: string;
 };
 
@@ -906,6 +910,10 @@ export type MyReview = {
 
     hasWifi: boolean | null;
     hasPowerOutlets: boolean | null;
+
+    hasVegetarianOptions: boolean | null;
+    hasVeganOptions: boolean | null;
+    hasGlutenFreeOptions: boolean | null;
 
     cafe: {
         googlePlaceId: string;

@@ -53,6 +53,11 @@ export type CafeDetail = CafeSummary & {
     wifi?: AmenityStats;
     powerOutlets?: AmenityStats;
 
+    // Opciones de comida según la comunidad (opcionales: el server viejo no las manda).
+    vegetarianOptions?: AmenityStats;
+    veganOptions?: AmenityStats;
+    glutenFreeOptions?: AmenityStats;
+
     currentOpeningHours: string[];
     regularOpeningHours: string[];
 
