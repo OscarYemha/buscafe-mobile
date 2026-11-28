@@ -305,6 +305,10 @@ export default function MapScreen(
         ? getOpenStatus(selectedCafe.isOpen)
         : null;
 
+    const selectedCafeBadges = selectedCafe
+        ? foodBadgesFor(selectedCafe).map((badge) => badge.key)
+        : [];
+
     const sortedCafes = [...displayedCafes].sort((a, b) => {
         if (a.distanceKm === null && b.distanceKm === null)
         {
@@ -902,7 +906,11 @@ export default function MapScreen(
                                     <Ionicons name="location" size={13} color="#5C4536" />
                                     {' '}{selectedCafe.shortAddress}
                                 </Text>
-                                {(selectedCafeStatus || foodBadgesFor(selectedCafe).length > 0) && (
+                                {/*
+                                  * Vegetariano va en la fila del estado, a la derecha; vegano y
+                                  * sin TACC, en una fila propia debajo, a la izquierda.
+                                  */}
+                                {(selectedCafeStatus || selectedCafeBadges.includes('vegetarian')) && (
                                     <View style={styles.popupStatusRow}>
                                         {selectedCafeStatus && (
                                             <Text
@@ -914,10 +922,20 @@ export default function MapScreen(
                                                 ● {selectedCafeStatus.label}
                                             </Text>
                                         )}
-                                        {/* A la derecha, alineadas con el ícono de café de arriba. */}
+                                        {/* A la derecha, alineada con el ícono de café de arriba. */}
                                         <View style={styles.popupBadge}>
-                                            <FoodBadges cafe={selectedCafe} compact alignEnd />
+                                            <FoodBadges cafe={selectedCafe} compact only={['vegetarian']} />
                                         </View>
+                                    </View>
+                                )}
+                                {(selectedCafeBadges.includes('vegan') ||
+                                    selectedCafeBadges.includes('gluten-free')) && (
+                                    <View style={styles.popupExtraBadges}>
+                                        <FoodBadges
+                                            cafe={selectedCafe}
+                                            compact
+                                            only={['vegan', 'gluten-free']}
+                                        />
                                     </View>
                                 )}
                                 <View style={styles.popupDivider} />
@@ -1228,7 +1246,8 @@ const styles = StyleSheet.create({
         marginTop: 4,
     },
     popupStatus: { fontSize: 12, fontWeight: '700' },
-    popupBadge: { marginLeft: 'auto', flexShrink: 1 },
+    popupBadge: { marginLeft: 'auto' },
+    popupExtraBadges: { marginTop: 6 },
     popupDivider: {
         height: 1,
         backgroundColor: '#E8D9C7',

@@ -10,8 +10,10 @@ export type FoodBadgesSource = {
     hasGlutenFreeOption?: boolean;
 };
 
+export type FoodBadgeKey = 'vegetarian' | 'vegan' | 'gluten-free';
+
 type Badge = {
-    key: string;
+    key: FoodBadgeKey;
     label: string;
     accessibilityLabel: string;
     background: string;
@@ -56,11 +58,15 @@ type Props = {
     plain?: boolean;
     /** Alineadas a la derecha (tarjeta del mapa). */
     alignEnd?: boolean;
+    /** Solo estas etiquetas (la tarjeta del mapa las reparte en dos filas). */
+    only?: FoodBadgeKey[];
 };
 
-export default function FoodBadges({ cafe, compact = false, plain = false, alignEnd = false }: Props)
+export default function FoodBadges({ cafe, compact = false, plain = false, alignEnd = false, only }: Props)
 {
-    const badges = foodBadgesFor(cafe);
+    const badges = foodBadgesFor(cafe).filter(
+        (badge) => !only || only.includes(badge.key)
+    );
 
     if (badges.length === 0)
     {
