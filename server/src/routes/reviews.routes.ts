@@ -12,6 +12,7 @@ import {
 } from '../services/cafes.js';
 import { createResourceRateLimiters } from '../middleware/rateLimit.js';
 import { containsProfanity, PROFANITY_REVIEW_MESSAGE } from '../services/profanityFilter.js';
+import { sendReviewHiddenEmail } from '../services/email.js';
 
 const router = Router();
 const limits = createResourceRateLimiters();
@@ -420,6 +421,160 @@ router.delete('/:id', requireAuth, limits.reviewChangesByUser, async (req: Authe
         console.error('Error al borrar la reseña:', error);
 
         return res.status(500).json({ error: 'No se pudo borrar la reseña' });
+    }
+});
+
+/*
+ * Denuncias: con REPORTS_TO_HIDE denuncias de personas distintas la reseña
+ * se oculta sola (hiddenAt) y se avisa por mail a MODERATION_EMAIL. Oscar
+ * la revisa con scripts/moderation.ts.
+ */
+export const REPORTS_TO_HIDE = 3;
+
+const REPORT_REASONS = ['OFFENSIVE', 'SPAM', 'OFF_TOPIC', 'OTHER'] as const;
+type ReportReasonValue = typeof REPORT_REASONS[number];
+
+const REASON_LABELS: Record<ReportReasonValue, string> = {
+    OFFENSIVE: 'Lenguaje ofensivo',
+    SPAM: 'Spam o publicidad',
+    OFF_TOPIC: 'No habla de la cafetería',
+    OTHER: 'Otro',
+};
+
+const isReportReason = (value: unknown): value is ReportReasonValue =>
+    typeof value === 'string' &&
+    (REPORT_REASONS as readonly string[]).includes(value);
+
+async function notifyHiddenReview(reviewId: number)
+{
+    const to = process.env.MODERATION_EMAIL?.trim();
+
+    if (!to)
+    {
+        console.warn(`Reseña ${reviewId} oculta por denuncias, pero falta MODERATION_EMAIL para avisar.`);
+        return;
+    }
+
+    const review = await prisma.review.findUnique({
+        where: { id: reviewId },
+        include: {
+            cafe: { select: { name: true } },
+            user: { select: { name: true } },
+            reports: { select: { reason: true } },
+        },
+    });
+
+    if (!review)
+    {
+        return;
+    }
+
+    const reasons = [...new Set(review.reports.map((report) => report.reason))]
+        .map((reason) => REASON_LABELS[reason as ReportReasonValue] ?? reason);
+
+    await sendReviewHiddenEmail(to, {
+        reviewId,
+        cafeName: review.cafe.name,
+        authorName: review.user?.name ?? null,
+        rating: review.rating,
+        comment: review.comment,
+        reasons,
+    });
+}
+
+router.post('/:id/report', requireAuth, limits.reportsByUser, async (req: AuthenticatedRequest, res) =>
+{
+    try
+    {
+        const userId = req.userId;
+
+        if (!userId)
+        {
+            return res.status(401).json({ error: 'Autenticación requerida' });
+        }
+
+        const reason = req.body?.reason;
+
+        if (!isReportReason(reason))
+        {
+            return res.status(400).json({ error: 'Elegí un motivo para la denuncia.' });
+        }
+
+        const id = Number(req.params.id);
+
+        const review = String(id) === req.params.id && Number.isSafeInteger(id) && id > 0
+            ? await prisma.review.findUnique({ where: { id } })
+            : null;
+
+        if (!review)
+        {
+            return res.status(404).json({ error: REVIEW_NOT_FOUND_MESSAGE });
+        }
+
+        if (review.userId === userId)
+        {
+            return res.status(400).json({ error: 'No podés denunciar tu propia reseña.' });
+        }
+
+        try
+        {
+            await prisma.reviewReport.create({
+                data: { reviewId: review.id, reporterId: userId, reason },
+            });
+        }
+        catch (error)
+        {
+            // Ya la había denunciado: el resultado es el mismo.
+            if (
+                error instanceof Prisma.PrismaClientKnownRequestError &&
+                error.code === 'P2002'
+            )
+            {
+                return res.status(200).json({ reported: true });
+            }
+
+            // Se borró la reseña mientras tanto.
+            if (
+                error instanceof Prisma.PrismaClientKnownRequestError &&
+                error.code === 'P2003'
+            )
+            {
+                return res.status(404).json({ error: REVIEW_NOT_FOUND_MESSAGE });
+            }
+
+            throw error;
+        }
+
+        const reportsCount = await prisma.reviewReport.count({
+            where: { reviewId: review.id },
+        });
+
+        if (reportsCount >= REPORTS_TO_HIDE)
+        {
+            // Condicional: si dos denuncias llegan juntas, una sola la oculta
+            // y manda el mail.
+            const { count } = await prisma.review.updateMany({
+                where: { id: review.id, hiddenAt: null },
+                data: { hiddenAt: new Date() },
+            });
+
+            if (count === 1)
+            {
+                // El mail no demora ni hace fallar la respuesta.
+                notifyHiddenReview(review.id).catch((error) =>
+                {
+                    console.error('No se pudo avisar de la reseña oculta:', error);
+                });
+            }
+        }
+
+        return res.status(201).json({ reported: true });
+    }
+    catch (error)
+    {
+        console.error('Error al denunciar la reseña:', error);
+
+        return res.status(500).json({ error: 'No se pudo enviar la denuncia' });
     }
 });
 

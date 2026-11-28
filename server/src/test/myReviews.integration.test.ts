@@ -107,6 +107,7 @@ describe('GET /users/me/reviews', () =>
             'goodForWork',
             'hasPowerOutlets',
             'hasWifi',
+            'hiddenAt',
             'id',
             'quietRating',
             'rating',

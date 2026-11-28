@@ -199,6 +199,8 @@ router.get(
                 comment: review.comment,
                 createdAt: review.createdAt,
                 editedAt: review.editedAt,
+                // Oculta por denuncias: su autor la ve como "En revisión".
+                hiddenAt: review.hiddenAt,
                 coffeeRating: review.coffeeRating,
                 foodRating: review.foodRating,
                 serviceRating: review.serviceRating,

@@ -234,3 +234,61 @@ export const sendPasswordResetEmail =
             );
         }
     };
+const escapeHtml = (text: string) =>
+    text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+export type HiddenReviewNotice = {
+    reviewId: number;
+    cafeName: string;
+    authorName: string | null;
+    rating: number;
+    comment: string;
+    reasons: string[];
+};
+
+/*
+ * Aviso a quien modera (MODERATION_EMAIL) cuando una reseña se oculta por
+ * denuncias. Mail simple, sin plantilla: es solo para Oscar. El comentario
+ * es texto de usuarios, por eso se escapa.
+ */
+export const sendReviewHiddenEmail =
+    async (to: string, notice: HiddenReviewNotice) => {
+        const reasons = notice.reasons.map(escapeHtml).join(', ');
+
+        const { error } =
+            await resend.emails.send({
+                from: 'BusCafé <onboarding@resend.dev>',
+                to,
+                subject: `Reseña oculta por denuncias (#${notice.reviewId})`,
+                html: `
+                    <p>Se ocultó una reseña por denuncias de la comunidad.</p>
+                    <p>
+                        <b>Café:</b> ${escapeHtml(notice.cafeName)}<br>
+                        <b>Autor:</b> ${escapeHtml(notice.authorName ?? 'Usuario eliminado')}<br>
+                        <b>Puntaje:</b> ${notice.rating}/5<br>
+                        <b>Motivos:</b> ${reasons}
+                    </p>
+                    <blockquote style="border-left: 3px solid #E8D9C7; margin: 0; padding-left: 12px;">
+                        ${escapeHtml(notice.comment)}
+                    </blockquote>
+                    <p>
+                        Para revisarla, desde server/:<br>
+                        <code>npx tsx scripts/moderation.ts</code><br>
+                        <code>npx tsx scripts/moderation.ts --restore ${notice.reviewId}</code> o
+                        <code>--delete ${notice.reviewId}</code>
+                    </p>
+                `,
+            });
+
+        if (error)
+        {
+            throw new Error(
+                `No se pudo enviar el email: ${error.message}`
+            );
+        }
+    };

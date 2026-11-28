@@ -180,6 +180,7 @@ export const db = {
     cafes: new Table(['googlePlaceId'], () => ({})),
     reviews: new Table(['idempotencyKey'], () => ({
         editedAt: null,
+        hiddenAt: null,
         coffeeRating: null,
         foodRating: null,
         serviceRating: null,
@@ -194,6 +195,7 @@ export const db = {
         userId: null,
     })),
     favorites: new Table([], () => ({})),
+    reviewReports: new Table([], () => ({})),
 
     reset()
     {
@@ -201,6 +203,7 @@ export const db = {
         this.cafes.reset();
         this.reviews.reset();
         this.favorites.reset();
+        this.reviewReports.reset();
     },
 };
 
@@ -229,6 +232,27 @@ const withCafe = (row: Row, include?: Record<string, unknown>): Row =>
             : undefined;
 
     return { ...row, cafe: cafe ? pick(cafe, select) : null };
+};
+
+// include de reseñas: cafe (con select), user y reports (los que usa el mail de moderación).
+const withReviewIncludes = (row: Row, include?: Record<string, unknown>): Row =>
+{
+    const result = withCafe(row, include);
+
+    if (include?.user)
+    {
+        const user = row.userId === null ? undefined : db.users.find({ id: row.userId });
+        result.user = user ? { name: user.name } : null;
+    }
+
+    if (include?.reports)
+    {
+        result.reports = db.reviewReports.rows
+            .filter((report) => report.reviewId === row.id)
+            .map((report) => ({ reason: report.reason }));
+    }
+
+    return result;
 };
 
 export const fakePrisma = {
@@ -264,10 +288,31 @@ export const fakePrisma = {
         },
     },
     cafe: {
-        findUnique: async ({ where = {} }: Args) =>
+        findUnique: async ({ where = {}, select }: Args) =>
         {
             const row = db.cafes.find(where);
-            return row ? { ...row } : null;
+
+            if (!row)
+            {
+                return null;
+            }
+
+            // Solo la forma que usa getCafeStats: select.reviews con where.
+            const reviewsSelect = select?.reviews as { where?: Where } | undefined;
+
+            if (reviewsSelect)
+            {
+                return {
+                    reviews: db.reviews.rows
+                        .filter((review) =>
+                            review.cafeId === row.id &&
+                            matches(review, reviewsSelect.where ?? {})
+                        )
+                        .map((review) => ({ ...review, user: null })),
+                };
+            }
+
+            return { ...row };
         },
         create: async ({ data = {} }: Args) => ({ ...db.cafes.insert(data) }),
     },
@@ -275,7 +320,13 @@ export const fakePrisma = {
         findUnique: async ({ where = {}, include }: Args) =>
         {
             const row = db.reviews.find(where);
-            return row ? withCafe(row, include) : null;
+            return row ? withReviewIncludes(row, include) : null;
+        },
+        updateMany: async ({ where = {}, data = {} }: Args) =>
+        {
+            const rows = db.reviews.rows.filter((row) => matches(row, where));
+            for (const row of rows) db.reviews.patch(row, data);
+            return { count: rows.length };
         },
         create: async ({ data = {} }: Args) => ({ ...db.reviews.insert(data) }),
         update: async ({ where = {}, data = {} }: Args) =>
@@ -290,6 +341,7 @@ export const fakePrisma = {
             const row = db.reviews.find(where);
             if (!row) throw notFoundError();
             db.reviews.rows = db.reviews.rows.filter((r) => r !== row);
+            db.reviewReports.rows = db.reviewReports.rows.filter((r) => r.reviewId !== row.id);
             return row;
         },
         // Solo orderBy por createdAt (lo que usa GET /users/me/reviews).
@@ -307,6 +359,20 @@ export const fakePrisma = {
                 )
                 .map((row) => withCafe(row, include));
         },
+    },
+    reviewReport: {
+        create: async ({ data = {} }: Args) =>
+        {
+            // Unicidad compuesta (reviewId, reporterId).
+            if (db.reviewReports.find({ reviewId: data.reviewId, reporterId: data.reporterId }))
+            {
+                throw uniqueError('reviewId,reporterId');
+            }
+
+            return { ...db.reviewReports.insert(data) };
+        },
+        count: async ({ where = {} }: Args) =>
+            db.reviewReports.rows.filter((row) => matches(row, where)).length,
     },
     favorite: {
         upsert: async ({ where = {}, create = {}, update = {}, include }: Args) =>
