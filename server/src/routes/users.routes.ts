@@ -211,6 +211,9 @@ router.get(
                 goodForDate: review.goodForDate,
                 hasWifi: review.hasWifi,
                 hasPowerOutlets: review.hasPowerOutlets,
+                hasVegetarianOptions: review.hasVegetarianOptions,
+                hasVeganOptions: review.hasVeganOptions,
+                hasGlutenFreeOptions: review.hasGlutenFreeOptions,
                 cafe: review.cafe,
             })),
         });

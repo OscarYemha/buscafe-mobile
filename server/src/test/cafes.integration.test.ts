@@ -283,6 +283,63 @@ describe('POST /reviews: Wi-Fi y enchufes', () =>
     });
 });
 
+describe('POST /reviews: opciones de comida', () =>
+{
+    it('guarda las respuestas de vegetariana, vegana y sin TACC', async () =>
+    {
+        const user = await createUser();
+        seedExistingCafe();
+
+        const res = await post('/reviews', user.token, reviewBody(EXISTING_PLACE_ID, {
+            hasVegetarianOptions: true,
+            hasVeganOptions: false,
+            hasGlutenFreeOptions: true,
+        }));
+
+        expect(res.status).toBe(201);
+        expect(db.reviews.rows[0]).toMatchObject({
+            hasVegetarianOptions: true,
+            hasVeganOptions: false,
+            hasGlutenFreeOptions: true,
+        });
+    });
+
+    it('son opcionales: sin responderlas quedan en null', async () =>
+    {
+        const user = await createUser();
+        seedExistingCafe();
+
+        expect((await post('/reviews', user.token, reviewBody(EXISTING_PLACE_ID))).status).toBe(201);
+        expect(db.reviews.rows[0]).toMatchObject({
+            hasVegetarianOptions: null,
+            hasVeganOptions: null,
+            hasGlutenFreeOptions: null,
+        });
+    });
+
+    it('400 si no son sí o no', async () =>
+    {
+        const user = await createUser();
+        seedExistingCafe();
+
+        for (const field of ['hasVegetarianOptions', 'hasVeganOptions', 'hasGlutenFreeOptions'])
+        {
+            expect((await post('/reviews', user.token, reviewBody(EXISTING_PLACE_ID, { [field]: 'sí' }))).status).toBe(400);
+        }
+
+        expect(db.reviews.rows).toHaveLength(0);
+    });
+
+    it('reintentar con la misma clave pero otra respuesta da 409', async () =>
+    {
+        const user = await createUser();
+        const idempotencyKey = '4d8f2ee1-6c7f-4d0a-9b3f-3e4f5a6b7c8d';
+
+        expect((await post('/reviews', user.token, reviewBody(NEW_PLACE_ID, { idempotencyKey, hasGlutenFreeOptions: true }))).status).toBe(201);
+        expect((await post('/reviews', user.token, reviewBody(NEW_PLACE_ID, { idempotencyKey, hasGlutenFreeOptions: false }))).status).toBe(409);
+    });
+});
+
 describe('POST /favorites', () =>
 {
     it('devuelve el favorito con el café de la base', async () =>

@@ -293,6 +293,23 @@ describe('GET /cafes/place/:googlePlaceId', () =>
         expect(res.body.powerOutlets).toEqual({ yesCount: 2, responsesCount: 6 });
     });
 
+    it('devuelve lo que dice la comunidad sobre las opciones de comida', async () =>
+    {
+        google.getPlaceDetails.mockResolvedValue(place('ChIJdetalle'));
+        stats.getCafeStats.mockResolvedValue({
+            ...emptyStats,
+            vegetarianOptions: { yesCount: 3, responsesCount: 4 },
+            veganOptions: { yesCount: 0, responsesCount: 1 },
+            glutenFreeOptions: { yesCount: 2, responsesCount: 2 },
+        });
+
+        const res = await get('/cafes/place/ChIJdetalle');
+
+        expect(res.body.vegetarianOptions).toEqual({ yesCount: 3, responsesCount: 4 });
+        expect(res.body.veganOptions).toEqual({ yesCount: 0, responsesCount: 1 });
+        expect(res.body.glutenFreeOptions).toEqual({ yesCount: 2, responsesCount: 2 });
+    });
+
     it('si falla una foto, el detalle sale igual sin esa foto', async () =>
     {
         google.getPlaceDetails.mockResolvedValue(place('ChIJdetalle', OBELISCO, {
