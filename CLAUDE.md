@@ -30,6 +30,12 @@ bajarlo con `expo install --fix`.
   con el bucket de producción (`avatars`), borrar una cuenta de prueba
   borraría las fotos del usuario real con el mismo ID. El server avisa al
   arrancar si falta.
+- Moderación: una reseña con 3 denuncias se oculta sola y llega un mail
+  a MODERATION_EMAIL (variable en Render). Se revisa con
+  `npx tsx scripts/moderation.ts` en server/ con PROD_DATABASE_URL
+  (lista; `--restore <id>` la vuelve a mostrar, `--delete <id>` la
+  borra). Las palabras bloqueadas están en
+  server/src/services/profanityFilter.ts: cada palabra nueva, con test.
 - Fotos huérfanas en producción: `npx tsx scripts/clean-orphan-avatars.ts`
   en server/ con PROD_DATABASE_URL (solo lista; `--apply` borra). Se
   corrió el 2026-11-26: borró 6 archivos y quedó solo la foto actual.
@@ -79,6 +85,8 @@ si llega el aviso, reactivarlo en Actions.
   cafetería, cerró) y sugerir agregar una que Google no muestra. Oscar
   revisa cada sugerencia antes de que tenga efecto. Diseñar antes.
 - Política de privacidad publicada (la app usa ubicación, email y fotos).
+- Moderación, siguientes pasos: bloquear usuarios (Google Play lo
+  recomienda) y, si hay volumen, clasificar reseñas con IA.
 - Defensas contra bots en reseñas (hoy: email verificado para tener
   sesión y límites por usuario). Al publicar en el Play Store: Play
   Integrity (necesita APK nuevo; conviene junto con el SDK 58). Antes, si

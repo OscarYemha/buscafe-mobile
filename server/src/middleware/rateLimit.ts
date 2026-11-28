@@ -183,6 +183,13 @@ export const createResourceRateLimiters = () => ({
             60,
             'Hiciste muchos cambios en tus reseñas. Probá de nuevo más tarde.'
         ),
+    reportsByUser:
+        byUser(
+            'reports-user',
+            HOUR,
+            20,
+            'Hiciste muchas denuncias en poco tiempo. Probá de nuevo más tarde.'
+        ),
     favoritesByUser:
         byUser(
             'favorites-user',
