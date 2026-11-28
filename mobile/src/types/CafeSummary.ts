@@ -30,4 +30,9 @@ export type CafeSummary = {
     isOpen: boolean | null;
     allowsDogs: boolean | null;
     servesVegetarianFood: boolean | null;
+
+    // Etiquetas de comida que decide el server (opcionales: el server viejo no las manda).
+    hasVegetarianOption?: boolean;
+    hasVeganOption?: boolean;
+    hasGlutenFreeOption?: boolean;
 };
