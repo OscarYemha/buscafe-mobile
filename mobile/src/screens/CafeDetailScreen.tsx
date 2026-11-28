@@ -1,4 +1,5 @@
 import {
+    Alert,
     Image,
     Linking,
     Modal,
@@ -23,7 +24,10 @@ import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamlist } from '../navigation/AppNavigator';
-import { getCafeDetails } from '../services/api';
+import { getCafeDetails, isInvalidSessionError, reportReview, ReportReason } from '../services/api';
+import { isApiError, formatWaitTime } from '../services/apiError';
+import { getErrorMessage } from '../utils/errorMessages';
+import ReportReviewModal from '../components/ReportReviewModal';
 import { CafeDetail } from '../types/CafeDetail';
 import CafeServices from '../components/CafeServices';
 import { priceLabels } from '../utils/price';
@@ -37,7 +41,7 @@ export default function CafeDetailScreen({ route, navigation }: Props)
 {
     const { googlePlaceId } = route.params;
 
-    const { isAuthenticated } = useAuth();
+    const { isAuthenticated, user } = useAuth();
 
     const { isFavorite, toggleFavorite } = useFavorites();
 
@@ -50,6 +54,87 @@ export default function CafeDetailScreen({ route, navigation }: Props)
     const [loadedPhotoSizes, setLoadedPhotoSizes] = useState<Record<string, { width: number; height: number }>>({});
 
     const requestInProgress = useRef(false);
+
+    // Denuncias: reseña con la ventana de motivos abierta y las ya
+    // denunciadas en esta visita (para no ofrecer denunciarlas de nuevo).
+    const [reportingReviewId, setReportingReviewId] = useState<number | null>(null);
+    const [isReporting, setIsReporting] = useState(false);
+    const [reportedReviewIds, setReportedReviewIds] = useState<number[]>([]);
+
+    const startReport = (reviewId: number) =>
+    {
+        if (!isAuthenticated)
+        {
+            Alert.alert(
+                'Iniciá sesión',
+                'Para denunciar una reseña tenés que iniciar sesión.',
+                [
+                    { text: 'Cancelar', style: 'cancel' },
+                    {
+                        text: 'Iniciar sesión',
+                        onPress: () => navigation.navigate('Login', { returnTo: 'previous' }),
+                    },
+                ]
+            );
+            return;
+        }
+
+        setReportingReviewId(reviewId);
+    };
+
+    const sendReport = async (reason: ReportReason) =>
+    {
+        if (reportingReviewId === null)
+        {
+            return;
+        }
+
+        const reviewId = reportingReviewId;
+        setIsReporting(true);
+
+        try
+        {
+            await reportReview(reviewId, reason);
+
+            setReportedReviewIds((ids) => [...ids, reviewId]);
+            setReportingReviewId(null);
+            Alert.alert('Gracias por avisar', 'Vamos a revisar esta reseña.');
+        }
+        catch (reportError)
+        {
+            setReportingReviewId(null);
+
+            // Con la sesión vencida, AuthContext ya cierra la sesión.
+            if (isInvalidSessionError(reportError))
+            {
+                return;
+            }
+
+            console.error('Error al denunciar la reseña:', reportError);
+
+            if (
+                isApiError(reportError) &&
+                reportError.status === 429 &&
+                reportError.retryAfterSeconds !== null
+            )
+            {
+                Alert.alert(
+                    'Demasiadas denuncias',
+                    `Podés volver a intentar en ${formatWaitTime(reportError.retryAfterSeconds)}.`
+                );
+                return;
+            }
+
+            Alert.alert(
+                'No se pudo enviar la denuncia',
+                getErrorMessage(reportError, 'Intentá nuevamente en un rato.')
+            );
+        }
+        finally
+        {
+            setIsReporting(false);
+        }
+    };
 
     useEffect(() =>
     {
@@ -589,12 +674,32 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                                         </View>
                                     )}
                                 </View>
-                                <Text style={styles.reviewDate}>
-                                    {new Date(
-                                        review.createdAt
-                                    ).toLocaleDateString('es-AR')}
-                                    {review.editedAt ? ' · editada' : ''}
-                                </Text>
+                                <View style={styles.reviewFooter}>
+                                    <Text style={styles.reviewDate}>
+                                        {new Date(
+                                            review.createdAt
+                                        ).toLocaleDateString('es-AR')}
+                                        {review.editedAt ? ' · editada' : ''}
+                                    </Text>
+
+                                    {/* Las propias no se pueden denunciar. */}
+                                    {(review.user === null || review.user.id !== user?.id) && (
+                                        reportedReviewIds.includes(review.id) ? (
+                                            <Text style={styles.reportedText}>Denunciada</Text>
+                                        ) : (
+                                            <TouchableOpacity
+                                                style={styles.reportButton}
+                                                onPress={() => startReport(review.id)}
+                                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                                accessibilityRole="button"
+                                                accessibilityLabel={`Denunciar la reseña de ${review.user?.name ?? 'un usuario eliminado'}`}
+                                            >
+                                                <Ionicons name="flag-outline" size={13} color="#9A8578" />
+                                                <Text style={styles.reportText}>Denunciar</Text>
+                                            </TouchableOpacity>
+                                        )
+                                    )}
+                                </View>
                             </View>
                         ))
                     ) : (
@@ -780,6 +885,13 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                         )}
                 </View>
             </Modal>
+
+            <ReportReviewModal
+                visible={reportingReviewId !== null}
+                isSubmitting={isReporting}
+                onSelect={(reason) => void sendReport(reason)}
+                onClose={() => setReportingReviewId(null)}
+            />
         </SafeAreaView>
     );
 }
@@ -951,10 +1063,33 @@ const styles = StyleSheet.create({
         color: '#7A6254',
     },
 
-    reviewDate: {
+    reviewFooter: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
         marginTop: 8,
+    },
+
+    reviewDate: {
         fontSize: 12,
         color: '#9A8578',
+    },
+
+    reportButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+    },
+
+    reportText: {
+        fontSize: 12,
+        color: '#9A8578',
+    },
+
+    reportedText: {
+        fontSize: 12,
+        fontStyle: 'italic',
+        color: '#B9A391',
     },
 
     emptyReviews: {

@@ -191,6 +191,15 @@ export default function MyReviewsScreen()
                             <Text style={styles.comment} numberOfLines={4}>
                                 {review.comment}
                             </Text>
+
+                            {review.hiddenAt && (
+                                <View style={styles.reviewNotice}>
+                                    <Text style={styles.reviewNoticeTitle}>En revisión</Text>
+                                    <Text style={styles.reviewNoticeText}>
+                                        Recibió denuncias y no se muestra mientras la revisamos.
+                                    </Text>
+                                </View>
+                            )}
                         </TouchableOpacity>
 
                         <View style={styles.actions}>
@@ -359,6 +368,26 @@ const styles = StyleSheet.create({
     date: {
         fontSize: 13,
         color: '#9A8578',
+    },
+
+    reviewNotice: {
+        marginTop: 12,
+        padding: 10,
+        backgroundColor: '#FBF1E4',
+        borderRadius: 10,
+    },
+
+    reviewNoticeTitle: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#9A5B1E',
+    },
+
+    reviewNoticeText: {
+        marginTop: 2,
+        fontSize: 13,
+        lineHeight: 18,
+        color: '#7A6254',
     },
 
     comment: {

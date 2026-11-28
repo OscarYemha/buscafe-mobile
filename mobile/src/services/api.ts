@@ -286,6 +286,41 @@ export async function deleteReview(reviewId: number): Promise<void>
     await sendReviewChange(reviewId, 'DELETE', 'No se pudo borrar la reseña');
 }
 
+export type ReportReason = 'OFFENSIVE' | 'SPAM' | 'OFF_TOPIC' | 'OTHER';
+
+/** Denuncia una reseña de otra persona. Repetirla no suma otra denuncia. */
+export async function reportReview(
+    reviewId: number,
+    reason: ReportReason
+): Promise<void>
+{
+    const token = await SecureStore.getItemAsync('auth_token');
+
+    if (!token)
+    {
+        throw new Error('Tenés que iniciar sesión para denunciar una reseña');
+    }
+
+    const response = await fetch(
+        `${API_URL}/reviews/${reviewId}/report`,
+        {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ reason }),
+        }
+    );
+
+    await throwIfUnauthorized(response.status, token);
+
+    if (!response.ok)
+    {
+        throw await apiErrorFromResponse(response, 'No se pudo enviar la denuncia');
+    }
+}
+
 export type AuthUser = {
     id: number;
     name: string;
@@ -856,6 +891,8 @@ export type MyReview = {
     comment: string;
     createdAt: string;
     editedAt: string | null;
+    /** Oculta por denuncias hasta que se revise: solo la ve su autor. */
+    hiddenAt: string | null;
 
     coffeeRating: number | null;
     foodRating: number | null;
