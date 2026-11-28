@@ -39,7 +39,7 @@ import {
     RootStackParamlist,
 } from '../navigation/AppNavigator';
 import { getOpenStatus } from '../utils/openStatus';
-import VegetarianBadge from '../components/VegetarianBadge';
+import FoodBadges, { foodBadgesFor } from '../components/FoodBadges';
 
 
 type MapPoint = { x: number; y: number };
@@ -902,7 +902,7 @@ export default function MapScreen(
                                     <Ionicons name="location" size={13} color="#5C4536" />
                                     {' '}{selectedCafe.shortAddress}
                                 </Text>
-                                {(selectedCafeStatus || selectedCafe.servesVegetarianFood === true) && (
+                                {(selectedCafeStatus || foodBadgesFor(selectedCafe).length > 0) && (
                                     <View style={styles.popupStatusRow}>
                                         {selectedCafeStatus && (
                                             <Text
@@ -914,12 +914,9 @@ export default function MapScreen(
                                                 ● {selectedCafeStatus.label}
                                             </Text>
                                         )}
-                                        {/* A la derecha, alineada con el ícono de café de arriba. */}
+                                        {/* A la derecha, alineadas con el ícono de café de arriba. */}
                                         <View style={styles.popupBadge}>
-                                            <VegetarianBadge
-                                                servesVegetarianFood={selectedCafe.servesVegetarianFood}
-                                                compact
-                                            />
+                                            <FoodBadges cafe={selectedCafe} compact alignEnd />
                                         </View>
                                     </View>
                                 )}
@@ -1120,12 +1117,9 @@ export default function MapScreen(
                                                 : 'Sin valoraciones'}
                                         </Text>
 
-                                        {cafe.servesVegetarianFood === true && (
+                                        {foodBadgesFor(cafe).length > 0 && (
                                             <View style={styles.cafeBadge}>
-                                                <VegetarianBadge
-                                                    servesVegetarianFood
-                                                    plain
-                                                />
+                                                <FoodBadges cafe={cafe} plain />
                                             </View>
                                         )}
                                     </View>
@@ -1234,7 +1228,7 @@ const styles = StyleSheet.create({
         marginTop: 4,
     },
     popupStatus: { fontSize: 12, fontWeight: '700' },
-    popupBadge: { marginLeft: 'auto' },
+    popupBadge: { marginLeft: 'auto', flexShrink: 1 },
     popupDivider: {
         height: 1,
         backgroundColor: '#E8D9C7',

@@ -7,7 +7,7 @@ import {
 import { priceLabels } from '../utils/price';
 import { CafeSummary } from '../types/CafeSummary';
 import { formatDistance } from '../utils/distance';
-import VegetarianBadge from './VegetarianBadge';
+import FoodBadges from './FoodBadges';
 
 type Props = {
     cafe: CafeSummary;
@@ -127,7 +127,7 @@ export default function NearbyCafeCard({
                     {openLabel}
                 </Text>
 
-                <VegetarianBadge servesVegetarianFood={cafe.servesVegetarianFood} />
+                <FoodBadges cafe={cafe} />
             </View>
         </TouchableOpacity>
     );
