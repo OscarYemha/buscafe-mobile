@@ -179,6 +179,43 @@ describe('GET /cafes/nearby', () =>
         expect(byId).toEqual({ veggie: true, 'sin-dato': null });
     });
 
+    it('con intent "veggie" devuelve los que tienen opción vegetariana según Google o la comunidad', async () =>
+    {
+        google.searchCafesNearby.mockResolvedValue([
+            place('google-veggie', OBELISCO, { servesVegetarianFood: true }),
+            place('comunidad-vegana', OBELISCO),
+            place('nada', OBELISCO),
+        ]);
+        stats.getCafeStats.mockImplementation(async (id: string) =>
+            id === 'comunidad-vegana'
+                ? { ...emptyStats, veganOptions: { yesCount: 2, responsesCount: 2 } }
+                : emptyStats
+        );
+
+        const res = await get('/cafes/nearby?latitude=-34.6&longitude=-58.38&intent=veggie');
+
+        expect(res.body.map((cafe: { googlePlaceId: string }) => cafe.googlePlaceId).sort())
+            .toEqual(['comunidad-vegana', 'google-veggie']);
+    });
+
+    it('con intent "gluten-free" devuelve solo los que la comunidad marca sin TACC', async () =>
+    {
+        google.searchCafesNearby.mockResolvedValue([
+            place('sin-tacc', OBELISCO),
+            place('veggie', OBELISCO, { servesVegetarianFood: true }),
+        ]);
+        stats.getCafeStats.mockImplementation(async (id: string) =>
+            id === 'sin-tacc'
+                ? { ...emptyStats, glutenFreeOptions: { yesCount: 3, responsesCount: 3 } }
+                : emptyStats
+        );
+
+        const res = await get('/cafes/nearby?latitude=-34.6&longitude=-58.38&intent=gluten-free');
+
+        expect(res.body.map((cafe: { googlePlaceId: string }) => cafe.googlePlaceId)).toEqual(['sin-tacc']);
+        expect(res.body[0].glutenFreeOptions).toEqual({ yesCount: 3, responsesCount: 3 });
+    });
+
     it('500 si falla Google', async () =>
     {
         google.searchCafesNearby.mockRejectedValue(new Error('Google caído'));

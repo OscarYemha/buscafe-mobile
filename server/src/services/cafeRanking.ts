@@ -12,7 +12,34 @@ type RankableCafe = {
     coffeeRatingsCount?: number;
     foodRatingsCount?: number;
     allowsDogs: boolean | null;
+
+    servesVegetarianFood?: boolean | null;
+    vegetarianOptions?: AmenityAnswers;
+    veganOptions?: AmenityAnswers;
+    glutenFreeOptions?: AmenityAnswers;
 };
+
+type AmenityAnswers = {
+    yesCount: number;
+    responsesCount: number;
+};
+
+/*
+ * Opciones de comida según la comunidad: es un dato, no una opinión, así
+ * que alcanza con menos respuestas que para "trabajar" o "estudiar", pero
+ * con una mayoría clara.
+ */
+export const MIN_FOOD_RESPONSES = 2;
+export const MIN_FOOD_YES_RATIO = 0.7;
+
+export function communitySaysYes(answers: AmenityAnswers | undefined): boolean
+{
+    return (
+        answers !== undefined &&
+        answers.responsesCount >= MIN_FOOD_RESPONSES &&
+        answers.yesCount / answers.responsesCount >= MIN_FOOD_YES_RATIO
+    );
+}
 
 type RecommendationIntent =
     | 'work'
@@ -182,4 +209,39 @@ export function filterPetFriendlyCafes<
 
             return a.distanceKm - b.distanceKm;
         });
+}
+
+const byDistance = <T extends RankableCafe>(a: T, b: T) =>
+{
+    if (a.distanceKm === null)
+    {
+        return 1;
+    }
+
+    if (b.distanceKm === null)
+    {
+        return -1;
+    }
+
+    return a.distanceKm - b.distanceKm;
+};
+
+/** Veggie: Google dice que hay opción vegetariana, o la comunidad dice que sí a vegetariana o vegana. */
+export function filterVeggieCafes<T extends RankableCafe>(cafes: T[]): T[]
+{
+    return cafes
+        .filter((cafe) =>
+            cafe.servesVegetarianFood === true ||
+            communitySaysYes(cafe.vegetarianOptions) ||
+            communitySaysYes(cafe.veganOptions)
+        )
+        .sort(byDistance);
+}
+
+/** Sin TACC: solo la comunidad (Google no tiene el dato). */
+export function filterGlutenFreeCafes<T extends RankableCafe>(cafes: T[]): T[]
+{
+    return cafes
+        .filter((cafe) => communitySaysYes(cafe.glutenFreeOptions))
+        .sort(byDistance);
 }
