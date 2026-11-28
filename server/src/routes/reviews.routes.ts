@@ -11,6 +11,7 @@ import {
     isValidGooglePlaceId,
 } from '../services/cafes.js';
 import { createResourceRateLimiters } from '../middleware/rateLimit.js';
+import { containsProfanity, PROFANITY_REVIEW_MESSAGE } from '../services/profanityFilter.js';
 
 const router = Router();
 const limits = createResourceRateLimiters();
@@ -94,6 +95,11 @@ router.post('/', requireAuth, limits.reviewsByUser, async (req: AuthenticatedReq
             return res.status(400).json({
                 error: 'Datos de reseña inválidos',
             });
+        }
+
+        if (containsProfanity(comment))
+        {
+            return res.status(400).json({ error: PROFANITY_REVIEW_MESSAGE });
         }
 
         const userId = req.userId;
@@ -318,6 +324,11 @@ router.patch('/:id', requireAuth, limits.reviewChangesByUser, async (req: Authen
         if (!hasValidReviewContent(req.body ?? {}))
         {
             return res.status(400).json({ error: 'Datos de reseña inválidos' });
+        }
+
+        if (containsProfanity(req.body.comment))
+        {
+            return res.status(400).json({ error: PROFANITY_REVIEW_MESSAGE });
         }
 
         const now = new Date();

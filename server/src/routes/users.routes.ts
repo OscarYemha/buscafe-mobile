@@ -26,6 +26,7 @@ import {
     deletePreviousAvatar,
 } from '../services/avatarStorage.js';
 import { randomUUID } from 'node:crypto';
+import { containsProfanity, PROFANITY_NAME_MESSAGE } from '../services/profanityFilter.js';
 
 const router = Router();
 const limits = createAuthRateLimiters();
@@ -250,6 +251,13 @@ router.patch(
             {
                 return res.status(400).json({
                     error: 'El nombre es demasiado largo',
+                });
+            }
+
+            if (containsProfanity(normalizedName))
+            {
+                return res.status(400).json({
+                    error: PROFANITY_NAME_MESSAGE,
                 });
             }
 
@@ -794,6 +802,13 @@ router.patch(
                 });
             }
 
+            if (containsProfanity(normalizedName))
+            {
+                return res.status(400).json({
+                    error: PROFANITY_NAME_MESSAGE,
+                });
+            }
+
             const previousUser =
                 await prisma.user.findUnique({
                     where: {
@@ -1051,6 +1066,13 @@ router.post('/', limits.registerByIp, async (req, res) => {
         ) {
             return res.status(400).json({
                 error: 'Los datos del usuario son inválidos',
+            });
+        }
+
+        if (containsProfanity(name))
+        {
+            return res.status(400).json({
+                error: PROFANITY_NAME_MESSAGE,
             });
         }
 
