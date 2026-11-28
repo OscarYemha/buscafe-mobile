@@ -26,7 +26,7 @@ import {
     deletePreviousAvatar,
 } from '../services/avatarStorage.js';
 import { randomUUID } from 'node:crypto';
-import { containsProfanity, PROFANITY_NAME_MESSAGE } from '../services/profanityFilter.js';
+import { PROFANITY_NAME_MESSAGE, rejectsProfanity } from '../services/profanityFilter.js';
 
 const router = Router();
 const limits = createAuthRateLimiters();
@@ -256,7 +256,7 @@ router.patch(
                 });
             }
 
-            if (containsProfanity(normalizedName))
+            if (rejectsProfanity(normalizedName, 'nombre'))
             {
                 return res.status(400).json({
                     error: PROFANITY_NAME_MESSAGE,
@@ -804,7 +804,7 @@ router.patch(
                 });
             }
 
-            if (containsProfanity(normalizedName))
+            if (rejectsProfanity(normalizedName, 'nombre'))
             {
                 return res.status(400).json({
                     error: PROFANITY_NAME_MESSAGE,
@@ -1071,7 +1071,7 @@ router.post('/', limits.registerByIp, async (req, res) => {
             });
         }
 
-        if (containsProfanity(name))
+        if (rejectsProfanity(name, 'nombre'))
         {
             return res.status(400).json({
                 error: PROFANITY_NAME_MESSAGE,

@@ -124,19 +124,48 @@ const BLOCKED_PHRASES = PHRASES.map((phrase) =>
     normalizeText(phrase).join(' ')
 );
 
-export function containsProfanity(text: string): boolean
+/** La palabra o frase de la lista que aparece en el texto (normalizada), o null. */
+export function findProfanity(text: string): string | null
 {
     const tokens = normalizeText(text);
 
-    if (tokens.some((token) => BLOCKED.has(token)))
+    const word = tokens.find((token) => BLOCKED.has(token));
+
+    if (word)
     {
-        return true;
+        return word;
     }
 
     // Con espacios alrededor, para comparar solo frases enteras.
     const joined = ` ${tokens.join(' ')} `;
 
-    return BLOCKED_PHRASES.some((phrase) => joined.includes(` ${phrase} `));
+    return BLOCKED_PHRASES.find((phrase) => joined.includes(` ${phrase} `)) ?? null;
+}
+
+export function containsProfanity(text: string): boolean
+{
+    return findProfanity(text) !== null;
+}
+
+export type FilterContext = 'reseña nueva' | 'edición de reseña' | 'nombre';
+
+/*
+ * Para usar en las rutas: además de decidir, deja en el log qué palabra
+ * de la lista lo disparó y dónde, para detectar si el filtro bloquea de
+ * más. A propósito no se loguea el texto completo ni quién lo escribió.
+ */
+export function rejectsProfanity(text: string, context: FilterContext): boolean
+{
+    const match = findProfanity(text);
+
+    if (match === null)
+    {
+        return false;
+    }
+
+    console.info(`Filtro de lenguaje: "${match}" en ${context}`);
+
+    return true;
 }
 
 export const PROFANITY_REVIEW_MESSAGE =

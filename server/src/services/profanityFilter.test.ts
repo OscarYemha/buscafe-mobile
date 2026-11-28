@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { containsProfanity } from './profanityFilter.js';
+import { describe, expect, it, vi } from 'vitest';
+import { containsProfanity, findProfanity, rejectsProfanity } from './profanityFilter.js';
 
 describe('containsProfanity', () =>
 {
@@ -55,5 +55,43 @@ describe('containsProfanity', () =>
         {
             expect(containsProfanity(name)).toBe(false);
         }
+    });
+});
+
+describe('findProfanity', () =>
+{
+    it('devuelve la palabra de la lista normalizada', () =>
+    {
+        expect(findProfanity('Atiende un P3LOTUD0!!')).toBe('pelotudo');
+        expect(findProfanity('hijo de puta')).toBe('puta');
+        expect(findProfanity('Concha de tu madre')).toBe('concha de tu madre');
+        expect(findProfanity('Muy rico todo')).toBeNull();
+    });
+});
+
+describe('rejectsProfanity', () =>
+{
+    it('loguea la palabra y el contexto, pero no el texto completo', () =>
+    {
+        const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+
+        expect(rejectsProfanity('Mi reseña secreta: el mozo es un boludo', 'reseña nueva')).toBe(true);
+        expect(info).toHaveBeenCalledTimes(1);
+
+        const logged = String(info.mock.calls[0]?.[0]);
+        expect(logged).toBe('Filtro de lenguaje: "boludo" en reseña nueva');
+        expect(logged).not.toContain('secreta');
+
+        info.mockRestore();
+    });
+
+    it('sin palabras de la lista no loguea nada', () =>
+    {
+        const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+
+        expect(rejectsProfanity('Excelente café', 'nombre')).toBe(false);
+        expect(info).not.toHaveBeenCalled();
+
+        info.mockRestore();
     });
 });
