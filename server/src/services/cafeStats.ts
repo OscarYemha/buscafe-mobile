@@ -88,9 +88,15 @@ export async function getCafeStats(
         },
         select: {
             reviews: {
-                // Las ocultas por denuncias no se muestran ni cuentan.
+                // Las ocultas por denuncias y las de cuentas dadas de baja
+                // no se muestran ni cuentan.
                 where: {
                     hiddenAt: null,
+                    NOT: {
+                        user: {
+                            bannedAt: { not: null },
+                        },
+                    },
                 },
                 orderBy: {
                     createdAt: 'desc',

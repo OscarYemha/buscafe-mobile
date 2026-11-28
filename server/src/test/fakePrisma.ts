@@ -33,7 +33,7 @@ const matches = (row: Row, where: Where): boolean =>
             !(condition instanceof Date)
         )
         {
-            const c = condition as { not?: unknown; lt?: number };
+            const c = condition as { not?: unknown; lt?: number; gte?: Date | number };
 
             if ('not' in c && value === c.not)
             {
@@ -41,6 +41,11 @@ const matches = (row: Row, where: Where): boolean =>
             }
 
             if (c.lt !== undefined && !((value as number) < c.lt))
+            {
+                return false;
+            }
+
+            if (c.gte !== undefined && !(value !== null && value !== undefined && (value as number) >= (c.gte as number)))
             {
                 return false;
             }
@@ -176,6 +181,11 @@ export const db = {
         passwordResetCodeExpires: null,
         passwordResetAttempts: 0,
         tokenVersion: 0,
+        suspendedUntil: null,
+        suspensionCount: 0,
+        bannedAt: null,
+        reportsCountedSince: null,
+        banReviewRequestedAt: null,
     })),
     cafes: new Table(['googlePlaceId'], () => ({})),
     reviews: new Table(['idempotencyKey'], () => ({
@@ -252,7 +262,7 @@ const withReviewIncludes = (row: Row, include?: Record<string, unknown>): Row =>
     {
         result.reports = db.reviewReports.rows
             .filter((report) => report.reviewId === row.id)
-            .map((report) => ({ reason: report.reason }));
+            .map((report) => ({ reason: report.reason, createdAt: report.createdAt }));
     }
 
     return result;
@@ -305,12 +315,25 @@ export const fakePrisma = {
 
             if (reviewsSelect)
             {
+                // where de getCafeStats: campos de la reseña más NOT.user.bannedAt.
+                const { NOT: notWhere, ...reviewWhere } = (reviewsSelect.where ?? {}) as { NOT?: unknown } & Where;
+                const excludesBanned = Boolean(notWhere);
+
                 return {
                     reviews: db.reviews.rows
                         .filter((review) =>
-                            review.cafeId === row.id &&
-                            matches(review, reviewsSelect.where ?? {})
-                        )
+                        {
+                            if (review.cafeId !== row.id || !matches(review, reviewWhere))
+                            {
+                                return false;
+                            }
+
+                            const author = review.userId === null
+                                ? undefined
+                                : db.users.find({ id: review.userId });
+
+                            return !(excludesBanned && author?.bannedAt);
+                        })
                         .map((review) => ({ ...review, user: null })),
                 };
             }
@@ -360,8 +383,10 @@ export const fakePrisma = {
                         (a.id as number) - (b.id as number)
                     )
                 )
-                .map((row) => withCafe(row, include));
+                .map((row) => withReviewIncludes(row, include));
         },
+        count: async ({ where = {} }: Args) =>
+            db.reviews.rows.filter((row) => matches(row, where)).length,
     },
     reviewReport: {
         create: async ({ data = {} }: Args) =>
@@ -376,6 +401,43 @@ export const fakePrisma = {
         },
         count: async ({ where = {} }: Args) =>
             db.reviewReports.rows.filter((row) => matches(row, where)).length,
+        // Solo lo que usa la moderación de perfiles: review.userId, createdAt
+        // y distinct por reporterId.
+        findMany: async ({ where = {}, distinct }: Args & { distinct?: string[] }) =>
+        {
+            const { review: reviewWhere, ...rest } = where as { review?: Where } & Where;
+
+            const rows = db.reviewReports.rows.filter((report) =>
+            {
+                if (!matches(report, rest))
+                {
+                    return false;
+                }
+
+                if (!reviewWhere)
+                {
+                    return true;
+                }
+
+                const review = db.reviews.find({ id: report.reviewId });
+                return review !== undefined && matches(review, reviewWhere);
+            });
+
+            if (!distinct?.length)
+            {
+                return rows.map((row) => ({ ...row }));
+            }
+
+            const seen = new Set<string>();
+
+            return rows.filter((row) =>
+            {
+                const key = distinct.map((field) => String(row[field])).join('|');
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            }).map((row) => ({ ...row }));
+        },
     },
     favorite: {
         upsert: async ({ where = {}, create = {}, update = {}, include }: Args) =>
