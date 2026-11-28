@@ -34,6 +34,8 @@ model User {
 
   reviews   Review[]
   favorites Favorite[]
+
+  reviewReports ReviewReport[]
 }
 
 model Cafe {
@@ -60,6 +62,10 @@ model Review {
   // a propósito, para que esa regla quede en el código.
   editedAt DateTime?
 
+  // Oculta por denuncias hasta que Oscar la revise (scripts/moderation.ts).
+  // Mientras tanto no se muestra en el detalle ni cuenta en los promedios.
+  hiddenAt DateTime?
+
   coffeeRating  Int?
   foodRating    Int?
   serviceRating Int?
@@ -82,7 +88,31 @@ model Review {
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
   cafe Cafe @relation(fields: [cafeId], references: [id])
 
+  reports ReviewReport[]
+
   @@index([cafeId])
+}
+
+enum ReportReason {
+  OFFENSIVE
+  SPAM
+  OFF_TOPIC
+  OTHER
+}
+
+model ReviewReport {
+  id        Int          @id @default(autoincrement())
+  createdAt DateTime     @default(now())
+  reason    ReportReason
+
+  reviewId   Int
+  reporterId Int
+
+  review   Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  reporter User   @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  // Una denuncia por persona y reseña. También sirve de índice por reviewId.
+  @@unique([reviewId, reporterId])
 }
 
 model Favorite {
