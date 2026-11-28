@@ -37,6 +37,17 @@ import { classifyExternalLink } from '../utils/externalLinks';
 
 type Props = NativeStackScreenProps<RootStackParamlist, 'CafeDetail'>;
 
+/** "📶 Wi-Fi: Sí · 8 de 10…" o, sin respuestas, "Sin datos todavía" en gris. */
+function CommunityAnswer({ label, value }: { label: string; value: string | null })
+{
+    return (
+        <Text style={styles.communityRating}>
+            {label}:{' '}
+            {value ?? <Text style={styles.noData}>Sin datos todavía</Text>}
+        </Text>
+    );
+}
+
 export default function CafeDetailScreen({ route, navigation }: Props)
 {
     const { googlePlaceId } = route.params;
@@ -329,7 +340,16 @@ export default function CafeDetailScreen({ route, navigation }: Props)
     const wifiLabel = describeAmenity(cafe.wifi);
     const powerOutletsLabel = describeAmenity(cafe.powerOutlets);
 
-    const vegetarianLabel = describeAmenity(cafe.vegetarianOptions);
+    // Sin respuestas de la comunidad, el dato de Google (si lo tiene).
+    const googleVegetarianLabel =
+        cafe.servesVegetarianFood === true
+            ? 'Sí, según Google'
+            : cafe.servesVegetarianFood === false
+                ? 'No, según Google'
+                : null;
+
+    const vegetarianLabel =
+        describeAmenity(cafe.vegetarianOptions) ?? googleVegetarianLabel;
     const veganLabel = describeAmenity(cafe.veganOptions);
     const glutenFreeLabel = describeAmenity(cafe.glutenFreeOptions);
 
@@ -585,53 +605,43 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                     </View>
                 )}
 
-                {(wifiLabel || powerOutletsLabel) && (
-                    <View style={styles.section}>
-                        <Text style={styles.sectionTitle}>
-                            Para trabajar
+                {/*
+                  * Siempre visibles: sin respuestas dicen "Sin datos todavía",
+                  * así se sabe que existen y que se pueden responder.
+                  */}
+                <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>
+                        Para trabajar
+                    </Text>
+                    <CommunityAnswer label="📶 Wi-Fi" value={wifiLabel} />
+                    <CommunityAnswer label="🔌 Enchufes" value={powerOutletsLabel} />
+                    {(!wifiLabel || !powerOutletsLabel) && (
+                        <Text style={styles.communityNote}>
+                            ¿Fuiste? Contalo en tu reseña.
                         </Text>
-                        {wifiLabel && (
-                            <Text style={styles.communityRating}>
-                                📶 Wi-Fi: {wifiLabel}
-                            </Text>
-                        )}
-                        {powerOutletsLabel && (
-                            <Text style={styles.communityRating}>
-                                🔌 Enchufes: {powerOutletsLabel}
-                            </Text>
-                        )}
-                    </View>
-                )}
+                    )}
+                </View>
 
-                {(vegetarianLabel || veganLabel || glutenFreeLabel) && (
-                    <View style={styles.section}>
-                        <Text style={styles.sectionTitle}>
-                            Opciones de comida
+                <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>
+                        Opciones de comida
+                    </Text>
+                    <CommunityAnswer label="🌱 Vegetariana" value={vegetarianLabel} />
+                    <CommunityAnswer label="🥑 Vegana" value={veganLabel} />
+                    <CommunityAnswer label="🌾 Sin TACC" value={glutenFreeLabel} />
+                    {/* Para celíacos no alcanza con que haya algo sin gluten. */}
+                    {glutenFreeLabel && (
+                        <Text style={styles.communityNote}>
+                            Según la comunidad. Si tenés celiaquía, consultá en
+                            el local por la contaminación cruzada.
                         </Text>
-                        {vegetarianLabel && (
-                            <Text style={styles.communityRating}>
-                                🌱 Vegetariana: {vegetarianLabel}
-                            </Text>
-                        )}
-                        {veganLabel && (
-                            <Text style={styles.communityRating}>
-                                🥑 Vegana: {veganLabel}
-                            </Text>
-                        )}
-                        {glutenFreeLabel && (
-                            <Text style={styles.communityRating}>
-                                🌾 Sin TACC: {glutenFreeLabel}
-                            </Text>
-                        )}
-                        {/* Para celíacos no alcanza con que haya algo sin gluten. */}
-                        {glutenFreeLabel && (
-                            <Text style={styles.communityNote}>
-                                Según la comunidad. Si tenés celiaquía, consultá en
-                                el local por la contaminación cruzada.
-                            </Text>
-                        )}
-                    </View>
-                )}
+                    )}
+                    {(!vegetarianLabel || !veganLabel || !glutenFreeLabel) && (
+                        <Text style={styles.communityNote}>
+                            ¿Fuiste? Contalo en tu reseña.
+                        </Text>
+                    )}
+                </View>
                 <View style={styles.section}>
                     <Text style={styles.sectionTitle}>
                         Reseñas de BusCafé
@@ -1191,6 +1201,10 @@ const styles = StyleSheet.create({
         marginTop: 6,
         fontSize: 15,
         color: '#6B3A22',
+    },
+
+    noData: {
+        color: '#B9A391',
     },
 
     communityNote: {
