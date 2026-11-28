@@ -216,6 +216,39 @@ describe('GET /cafes/nearby', () =>
         expect(res.body[0].glutenFreeOptions).toEqual({ yesCount: 3, responsesCount: 3 });
     });
 
+    it('devuelve las etiquetas de comida de cada café', async () =>
+    {
+        google.searchCafesNearby.mockResolvedValue([
+            place('todo', OBELISCO, { servesVegetarianFood: true }),
+            place('nada', OBELISCO),
+        ]);
+        stats.getCafeStats.mockImplementation(async (id: string) =>
+            id === 'todo'
+                ? {
+                    ...emptyStats,
+                    veganOptions: { yesCount: 2, responsesCount: 2 },
+                    glutenFreeOptions: { yesCount: 3, responsesCount: 4 },
+                }
+                : emptyStats
+        );
+
+        const res = await get('/cafes/nearby?latitude=-34.6&longitude=-58.38');
+        const byId = Object.fromEntries(
+            res.body.map((cafe: Record<string, unknown>) => [cafe.googlePlaceId, cafe])
+        );
+
+        expect(byId.todo).toMatchObject({
+            hasVegetarianOption: true,
+            hasVeganOption: true,
+            hasGlutenFreeOption: true,
+        });
+        expect(byId.nada).toMatchObject({
+            hasVegetarianOption: false,
+            hasVeganOption: false,
+            hasGlutenFreeOption: false,
+        });
+    });
+
     it('500 si falla Google', async () =>
     {
         google.searchCafesNearby.mockRejectedValue(new Error('Google caído'));
@@ -259,6 +292,26 @@ describe('GET /cafes/search', () =>
         expect(res.body.resolvedQuery).toBe('cafés en Palermo');
         expect(res.body.cafes[0].distanceKm).toBeCloseTo(0, 3);
         expect(google.searchCafes).toHaveBeenCalledWith('palermo', undefined, undefined);
+    });
+
+    it('suma lo que dice la comunidad: puntaje y etiquetas de comida', async () =>
+    {
+        google.searchCafes.mockResolvedValue({ places: [place('uno')], nextPageToken: null, resolvedQuery: 'x' });
+        stats.getCafeStats.mockResolvedValue({
+            ...emptyStats,
+            rating: 4.5,
+            reviewsCount: 3,
+            vegetarianOptions: { yesCount: 2, responsesCount: 2 },
+        });
+
+        const res = await get('/cafes/search?query=palermo');
+
+        expect(res.body.cafes[0]).toMatchObject({
+            buscafeRating: 4.5,
+            buscafeReviewsCount: 3,
+            hasVegetarianOption: true,
+            hasVeganOption: false,
+        });
     });
 
     it('sin ubicación la distancia es null', async () =>

@@ -16,9 +16,54 @@ import {
     filterGlutenFreeCafes,
     filterPetFriendlyCafes,
     filterVeggieCafes,
+    foodOptionFlags,
 } from '../services/cafeRanking.js';
 
 const router = Router();
+
+/*
+ * Lo que dice la comunidad de un café, para las listas (cercanos y
+ * búsqueda): puntaje, lo que usan los filtros por intención y las
+ * etiquetas de comida.
+ */
+async function communityStatsFor(cafe: { googlePlaceId: string; servesVegetarianFood: boolean | null })
+{
+    const stats = await getCafeStats(cafe.googlePlaceId);
+
+    return {
+        buscafeRating: stats.rating,
+        buscafeReviewsCount: stats.reviewsCount,
+
+        coffeeRating: stats.coffeeRating,
+        foodRating: stats.foodRating,
+
+        goodForWorkPercentage: stats.goodForWorkPercentage,
+        goodForStudyPercentage: stats.goodForStudyPercentage,
+        goodForDatePercentage: stats.goodForDatePercentage,
+
+        goodForWorkCount: stats.goodForWorkCount,
+        goodForStudyCount: stats.goodForStudyCount,
+        goodForDateCount: stats.goodForDateCount,
+
+        goodForWorkResponsesCount: stats.goodForWorkResponsesCount,
+        goodForStudyResponsesCount: stats.goodForStudyResponsesCount,
+        goodForDateResponsesCount: stats.goodForDateResponsesCount,
+
+        coffeeRatingsCount: stats.coffeeRatingsCount,
+        foodRatingsCount: stats.foodRatingsCount,
+
+        vegetarianOptions: stats.vegetarianOptions,
+        veganOptions: stats.veganOptions,
+        glutenFreeOptions: stats.glutenFreeOptions,
+
+        ...foodOptionFlags({
+            servesVegetarianFood: cafe.servesVegetarianFood,
+            vegetarianOptions: stats.vegetarianOptions,
+            veganOptions: stats.veganOptions,
+            glutenFreeOptions: stats.glutenFreeOptions,
+        }),
+    };
+}
 
 router.get('/nearby', async (req, res) => {
     try
@@ -60,71 +105,17 @@ router.get('/nearby', async (req, res) => {
                 .filter((cafe) => cafe !== null);
 
         const cafes = await Promise.all(
-            mappedCafes.map(async (cafe) => {
-                const stats = await getCafeStats(
-                    cafe.googlePlaceId
-                );
+            mappedCafes.map(async (cafe) => ({
+                ...cafe,
+                ...(await communityStatsFor(cafe)),
 
-                return {
-                    ...cafe,
-
-                    buscafeRating:
-                        stats.rating,
-
-                    buscafeReviewsCount:
-                        stats.reviewsCount,
-
-                        coffeeRating:
-                            stats.coffeeRating,
-
-                        foodRating:
-                            stats.foodRating,
-
-                        goodForWorkPercentage:
-                            stats.goodForWorkPercentage,
-
-                        goodForStudyPercentage:
-                            stats.goodForStudyPercentage,
-
-                        goodForDatePercentage:
-                            stats.goodForDatePercentage,
-
-                        goodForWorkCount:
-                            stats.goodForWorkCount,
-
-                        goodForStudyCount:
-                            stats.goodForStudyCount,
-
-                        goodForDateCount:
-                            stats.goodForDateCount,
-
-                        goodForWorkResponsesCount:
-                            stats.goodForWorkResponsesCount,
-
-                        goodForStudyResponsesCount:
-                            stats.goodForStudyResponsesCount,
-
-                        goodForDateResponsesCount:
-                            stats.goodForDateResponsesCount,
-
-                        coffeeRatingsCount:
-                            stats.coffeeRatingsCount,
-
-                        foodRatingsCount:
-                            stats.foodRatingsCount,
-
-                    vegetarianOptions: stats.vegetarianOptions,
-                    veganOptions: stats.veganOptions,
-                    glutenFreeOptions: stats.glutenFreeOptions,
-
-                    distanceKm: calculateDistanceKm(
-                        latitude,
-                        longitude,
-                        cafe.latitude,
-                        cafe.longitude
-                    ),
-                };
-            })
+                distanceKm: calculateDistanceKm(
+                    latitude,
+                    longitude,
+                    cafe.latitude,
+                    cafe.longitude
+                ),
+            }))
         );
 
         if (
@@ -279,12 +270,13 @@ router.get('/search', async (req, res) => {
                 resolvedQuery
             );
 
-        const cafes =
+        const cafes = await Promise.all(
             searchResult.places
                 .map(mapGooglePlaceToCafeSummary)
                 .filter((cafe) => cafe !== null)
-                .map((cafe) => ({
+                .map(async (cafe) => ({
                     ...cafe,
+                    ...(await communityStatsFor(cafe)),
 
                     distanceKm:
                         latitude !== null &&
@@ -296,7 +288,8 @@ router.get('/search', async (req, res) => {
                                 cafe.longitude
                             )
                             : null,
-                }));
+                }))
+        );
 
         return res.json({
             cafes,

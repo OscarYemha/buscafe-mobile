@@ -7,6 +7,7 @@ import {
     filterGlutenFreeCafes,
     filterPetFriendlyCafes,
     filterVeggieCafes,
+    foodOptionFlags,
 } from './cafeRanking';
 
 const createCafe = (overrides: Record<string, unknown> = {}) => ({
@@ -186,5 +187,27 @@ describe('opciones de comida', () => {
         ];
 
         expect(filterGlutenFreeCafes(cafes).map((cafe) => cafe.distanceKm)).toEqual([2]);
+    });
+
+    it('etiquetas: vegetariano por Google o comunidad; vegano y sin TACC solo comunidad; una no implica otra', () => {
+        expect(foodOptionFlags({ servesVegetarianFood: true })).toEqual({
+            hasVegetarianOption: true,
+            hasVeganOption: false,
+            hasGlutenFreeOption: false,
+        });
+        expect(foodOptionFlags({ servesVegetarianFood: null, veganOptions: answers(2, 2) })).toEqual({
+            hasVegetarianOption: false,
+            hasVeganOption: true,
+            hasGlutenFreeOption: false,
+        });
+        expect(foodOptionFlags({
+            servesVegetarianFood: false,
+            vegetarianOptions: answers(3, 3),
+            glutenFreeOptions: answers(2, 2),
+        })).toEqual({
+            hasVegetarianOption: true,
+            hasVeganOption: false,
+            hasGlutenFreeOption: true,
+        });
     });
 });

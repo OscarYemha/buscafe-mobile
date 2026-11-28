@@ -226,15 +226,38 @@ const byDistance = <T extends RankableCafe>(a: T, b: T) =>
     return a.distanceKm - b.distanceKm;
 };
 
-/** Veggie: Google dice que hay opción vegetariana, o la comunidad dice que sí a vegetariana o vegana. */
+type FoodOptionsSource = Pick<
+    RankableCafe,
+    'servesVegetarianFood' | 'vegetarianOptions' | 'veganOptions' | 'glutenFreeOptions'
+>;
+
+/*
+ * Las etiquetas de comida de cada café (tarjetas y mapa). Una no se
+ * deduce de otra: "vegano" sin respuestas de "vegetariano" no marca
+ * vegetariano.
+ */
+export function foodOptionFlags(cafe: FoodOptionsSource)
+{
+    return {
+        // Google, o la comunidad.
+        hasVegetarianOption:
+            cafe.servesVegetarianFood === true ||
+            communitySaysYes(cafe.vegetarianOptions),
+        // Google no tiene estos dos: solo la comunidad.
+        hasVeganOption: communitySaysYes(cafe.veganOptions),
+        hasGlutenFreeOption: communitySaysYes(cafe.glutenFreeOptions),
+    };
+}
+
+/** Veggie (tarjeta del inicio): vegetariano o vegano. */
 export function filterVeggieCafes<T extends RankableCafe>(cafes: T[]): T[]
 {
     return cafes
         .filter((cafe) =>
-            cafe.servesVegetarianFood === true ||
-            communitySaysYes(cafe.vegetarianOptions) ||
-            communitySaysYes(cafe.veganOptions)
-        )
+        {
+            const flags = foodOptionFlags(cafe);
+            return flags.hasVegetarianOption || flags.hasVeganOption;
+        })
         .sort(byDistance);
 }
 
@@ -242,6 +265,6 @@ export function filterVeggieCafes<T extends RankableCafe>(cafes: T[]): T[]
 export function filterGlutenFreeCafes<T extends RankableCafe>(cafes: T[]): T[]
 {
     return cafes
-        .filter((cafe) => communitySaysYes(cafe.glutenFreeOptions))
+        .filter((cafe) => foodOptionFlags(cafe).hasGlutenFreeOption)
         .sort(byDistance);
 }
