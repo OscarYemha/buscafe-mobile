@@ -209,6 +209,9 @@ export const db = {
     })),
     favorites: new Table([], () => ({})),
     reviewReports: new Table([], () => ({})),
+    cafeReports: new Table([], () => ({ comment: null, resolvedAt: null, resolution: null })),
+    cafeSuggestions: new Table([], () => ({ comment: null, resolvedAt: null, resolution: null, googlePlaceId: null })),
+    placeOverrides: new Table([], () => ({ note: null })),
 
     reset()
     {
@@ -217,6 +220,9 @@ export const db = {
         this.reviews.reset();
         this.favorites.reset();
         this.reviewReports.reset();
+        this.cafeReports.reset();
+        this.cafeSuggestions.reset();
+        this.placeOverrides.reset();
     },
 };
 
@@ -438,6 +444,26 @@ export const fakePrisma = {
                 return true;
             }).map((row) => ({ ...row }));
         },
+    },
+    cafeReport: {
+        create: async ({ data = {} }: Args) =>
+        {
+            // Unicidad compuesta (googlePlaceId, reporterId).
+            if (db.cafeReports.find({ googlePlaceId: data.googlePlaceId, reporterId: data.reporterId }))
+            {
+                throw uniqueError('googlePlaceId,reporterId');
+            }
+
+            return { ...db.cafeReports.insert(data) };
+        },
+        count: async ({ where = {} }: Args) =>
+            db.cafeReports.rows.filter((row) => matches(row, where)).length,
+    },
+    cafeSuggestion: {
+        create: async ({ data = {} }: Args) => ({ ...db.cafeSuggestions.insert(data) }),
+    },
+    placeOverride: {
+        findMany: async () => db.placeOverrides.rows.map((row) => ({ ...row })),
     },
     favorite: {
         upsert: async ({ where = {}, create = {}, update = {}, include }: Args) =>

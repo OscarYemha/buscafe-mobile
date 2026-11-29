@@ -7,6 +7,7 @@ import zonesRouter from './routes/zones.routes.js';
 import { TRUSTED_PROXIES } from './lib/trustProxy.js';
 import prisma from './lib/prisma.js';
 import { errorHandler, notFoundHandler } from './middleware/errors.js';
+import { cafeReportRouter, suggestionsRouter } from './routes/suggestions.routes.js';
 
 const app = express();
 
@@ -44,6 +45,8 @@ app.get('/health', async (req, res) => {
 });
 
 app.use('/cafes', cafesRouter);
+app.use('/cafes', cafeReportRouter);
+app.use('/suggestions', suggestionsRouter);
 app.use('/users', usersRouter);
 app.use('/reviews', reviewsRouter);
 app.use('/favorites', favoritesRouter);
