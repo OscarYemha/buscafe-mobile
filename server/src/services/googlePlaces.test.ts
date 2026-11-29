@@ -1,4 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// googlePlaces importa la lista de lugares escondidos/habilitados, que usa
+// Prisma: sin este mock pediría DATABASE_URL de server/.env (y fallaría en
+// el CI).
+vi.mock('../lib/prisma.js', async () => ({
+    default: (await import('../test/fakePrisma.js')).fakePrisma,
+}));
 import {
     getPlaceDetails,
     GooglePlaceNotFoundError,
