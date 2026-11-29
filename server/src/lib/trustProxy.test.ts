@@ -1,5 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import express from 'express';
+
+// "la app usa esta configuración" carga la app entera: sin estos mocks
+// necesitaría DATABASE_URL, RESEND_API_KEY y Supabase de server/.env, y
+// fallaría en el CI (o en cualquier máquina sin ese archivo).
+vi.mock('dotenv/config', () => ({}));
+vi.mock('../lib/prisma.js', async () => ({
+    default: (await import('../test/fakePrisma.js')).fakePrisma,
+}));
+vi.mock('../lib/supabase.js', () => ({ supabase: {} }));
+vi.mock('../services/email.js', () => ({}));
 import request from 'supertest';
 import { TRUSTED_PROXIES } from './trustProxy.js';
 
