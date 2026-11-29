@@ -20,8 +20,6 @@ import { useReviews } from '../context/ReviewsContext';
 import { getErrorMessage } from '../utils/errorMessages';
 import { formatWaitTime, isApiError } from '../services/apiError';
 import { useState } from 'react';
-import InlineIcon from '../components/InlineIcon';
-import { ICONS } from '../data/icons';
 
 type Props = NativeStackScreenProps<
     RootStackParamlist,
@@ -72,23 +70,6 @@ const EMPTY_VALUES: ReviewValues = {
     hasVeganOptions: null,
     hasGlutenFreeOptions: null,
 };
-
-/** El ícono de cada pregunta del formulario. */
-const FIELD_ICONS = {
-    coffeeRating: ICONS.coffee,
-    foodRating: ICONS.food,
-    serviceRating: ICONS.service,
-    comfortRating: ICONS.comfort,
-    quietRating: ICONS.quiet,
-    goodForWork: ICONS.work,
-    goodForStudy: ICONS.study,
-    goodForDate: ICONS.date,
-    hasWifi: ICONS.wifi,
-    hasPowerOutlets: ICONS.powerOutlets,
-    hasVegetarianOptions: ICONS.vegetarian,
-    hasVeganOptions: ICONS.vegan,
-    hasGlutenFreeOptions: ICONS.glutenFree,
-} as const;
 
 const pickValues = (source: ReviewValues): ReviewValues => ({
     rating: source.rating,
@@ -237,7 +218,7 @@ export default function AddReviewScreen({ route, navigation }: Props) {
         return (
             <View style={styles.recommendationRow}>
                 <Text style={styles.recommendationLabel}>
-                    <InlineIcon name={FIELD_ICONS[field]} /> {label}
+                    {label}
                 </Text>
 
                 <View style={styles.recommendationOptions}>
@@ -314,7 +295,7 @@ export default function AddReviewScreen({ route, navigation }: Props) {
         return (
             <View style={styles.specificRatingBlock}>
                 <Text style={styles.specificRatingLabel}>
-                    <InlineIcon name={FIELD_ICONS[field]} /> {label}
+                    {label}
                 </Text>
 
                 <View style={styles.specificRatingOptions}>
@@ -697,31 +678,31 @@ export default function AddReviewScreen({ route, navigation }: Props) {
                         </Text>
 
                         {renderSpecificRating(
-                            'Café',
+                            '☕ Café',
                             'coffeeRating',
                             coffeeRating
                         )}
 
                         {renderSpecificRating(
-                            'Comida',
+                            '🍰 Comida',
                             'foodRating',
                             foodRating
                         )}
 
                         {renderSpecificRating(
-                            'Servicio',
+                            '🤝 Servicio',
                             'serviceRating',
                             serviceRating
                         )}
 
                         {renderSpecificRating(
-                            'Comodidad',
+                            '🪑 Comodidad',
                             'comfortRating',
                             comfortRating
                         )}
 
                         {renderSpecificRating(
-                            'Tranquilidad',
+                            '🔇 Tranquilidad',
                             'quietRating',
                             quietRating
                         )}
@@ -736,19 +717,19 @@ export default function AddReviewScreen({ route, navigation }: Props) {
                         </Text>
 
                         {renderRecommendation(
-                            'Trabajar',
+                            '💻 Trabajar',
                             'goodForWork',
                             goodForWork
                         )}
 
                         {renderRecommendation(
-                            'Estudiar',
+                            '📚 Estudiar',
                             'goodForStudy',
                             goodForStudy
                         )}
 
                         {renderRecommendation(
-                            'Cita',
+                            '❤️ Cita',
                             'goodForDate',
                             goodForDate
                         )}
@@ -763,13 +744,13 @@ export default function AddReviewScreen({ route, navigation }: Props) {
                         </Text>
 
                         {renderRecommendation(
-                            '¿Tiene Wi-Fi?',
+                            '📶 ¿Tiene Wi-Fi?',
                             'hasWifi',
                             hasWifi
                         )}
 
                         {renderRecommendation(
-                            '¿Hay enchufes disponibles?',
+                            '🔌 ¿Hay enchufes disponibles?',
                             'hasPowerOutlets',
                             hasPowerOutlets
                         )}
@@ -784,19 +765,19 @@ export default function AddReviewScreen({ route, navigation }: Props) {
                         </Text>
 
                         {renderRecommendation(
-                            '¿Tiene opciones vegetarianas?',
+                            '🌱 ¿Tiene opciones vegetarianas?',
                             'hasVegetarianOptions',
                             hasVegetarianOptions
                         )}
 
                         {renderRecommendation(
-                            '¿Tiene opciones veganas?',
+                            '🥑 ¿Tiene opciones veganas?',
                             'hasVeganOptions',
                             hasVeganOptions
                         )}
 
                         {renderRecommendation(
-                            '¿Tiene opciones sin TACC?',
+                            '🌾 ¿Tiene opciones sin TACC?',
                             'hasGlutenFreeOptions',
                             hasGlutenFreeOptions
                         )}

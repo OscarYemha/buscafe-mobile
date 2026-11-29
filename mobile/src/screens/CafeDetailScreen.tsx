@@ -14,8 +14,6 @@ import { formatVotes } from '../utils/votes';
 import { describeAmenity } from '../utils/amenities';
 import { formatDistance } from '../utils/distance';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import InlineIcon, { IconName } from '../components/InlineIcon';
-import { ICONS } from '../data/icons';
 import {
     useCallback,
     useEffect,
@@ -40,12 +38,12 @@ import { classifyExternalLink } from '../utils/externalLinks';
 
 type Props = NativeStackScreenProps<RootStackParamlist, 'CafeDetail'>;
 
-/** "Wi-Fi: Sí · 8 de 10…" con su ícono o, sin respuestas, "Sin datos todavía" en gris. */
-function CommunityAnswer({ icon, label, value }: { icon: IconName; label: string; value: string | null })
+/** "📶 Wi-Fi: Sí · 8 de 10…" o, sin respuestas, "Sin datos todavía" en gris. */
+function CommunityAnswer({ label, value }: { label: string; value: string | null })
 {
     return (
         <Text style={styles.communityRating}>
-            <InlineIcon name={icon} /> {label}:{' '}
+            {label}:{' '}
             {value ?? <Text style={styles.noData}>Sin datos todavía</Text>}
         </Text>
     );
@@ -583,7 +581,7 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                                         key={hours}
                                         style={styles.info}
                                     >
-                                        <InlineIcon name={ICONS.hours} /> {hours.charAt(0).toUpperCase() + hours.slice(1)}
+                                        🕐 {hours.charAt(0).toUpperCase() + hours.slice(1)}
                                     </Text>
                                 )
                             )}
@@ -591,19 +589,18 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                     )}
                     {cafe.distanceKm !== null && (
                         <Text style={styles.info}>
-                            <InlineIcon name={ICONS.distance} /> {formatDistance(cafe.distanceKm)}
+                            📏 {formatDistance(cafe.distanceKm)}
                         </Text>
                     )}
                     <Text style={styles.infoAddress}>
-                        <InlineIcon name={ICONS.address} /> {addressLabel}
+                        📍 {addressLabel}
                     </Text>
                     <Text style={styles.infoPets}>
-                        <InlineIcon name={cafe.allowsDogs === false ? ICONS.noDogs : ICONS.dogs} />{' '}
                         {cafe.allowsDogs === true
-                            ? 'Acepta perros'
+                            ? '🐕 Acepta perros'
                             : cafe.allowsDogs === false
-                                ? 'No acepta perros'
-                                : 'Perros: información no disponible'}
+                                ? '🚫🐕 No acepta perros'
+                                : '🐕 Perros: información no disponible'}
                     </Text>
                 </View>
 
@@ -622,27 +619,27 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                         </Text>
                         {cafe.coffeeRating !== null && (
                             <Text style={styles.communityRating}>
-                                <InlineIcon name={ICONS.coffee} /> Café: {cafe.coffeeRating.toFixed(1)} / 5{formatVotes(cafe.coffeeRatingsCount)}
+                                ☕ Café: {cafe.coffeeRating.toFixed(1)} / 5{formatVotes(cafe.coffeeRatingsCount)}
                             </Text>
                         )}
                         {cafe.foodRating !== null && (
                             <Text style={styles.communityRating}>
-                                <InlineIcon name={ICONS.food} /> Comida: {cafe.foodRating.toFixed(1)} / 5{formatVotes(cafe.foodRatingsCount)}
+                                🍰 Comida: {cafe.foodRating.toFixed(1)} / 5{formatVotes(cafe.foodRatingsCount)}
                             </Text>
                         )}
                         {cafe.serviceRating !== null && (
                             <Text style={styles.communityRating}>
-                                <InlineIcon name={ICONS.service} /> Servicio: {cafe.serviceRating.toFixed(1)} / 5{formatVotes(cafe.serviceRatingsCount)}
+                                🤝 Servicio: {cafe.serviceRating.toFixed(1)} / 5{formatVotes(cafe.serviceRatingsCount)}
                             </Text>
                         )}
                         {cafe.comfortRating !== null && (
                             <Text style={styles.communityRating}>
-                                <InlineIcon name={ICONS.comfort} /> Comodidad: {cafe.comfortRating.toFixed(1)} / 5{formatVotes(cafe.comfortRatingsCount)}
+                                🪑 Comodidad: {cafe.comfortRating.toFixed(1)} / 5{formatVotes(cafe.comfortRatingsCount)}
                             </Text>
                         )}
                         {cafe.quietRating !== null && (
                             <Text style={styles.communityRating}>
-                                <InlineIcon name={ICONS.quiet} /> Tranquilidad: {cafe.quietRating.toFixed(1)} / 5{formatVotes(cafe.quietRatingsCount)}
+                                🔇 Tranquilidad: {cafe.quietRating.toFixed(1)} / 5{formatVotes(cafe.quietRatingsCount)}
                             </Text>
                         )}
                         {(
@@ -661,19 +658,19 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                                     {cafe.goodForWorkPercentage !== null &&
                                         cafe.goodForWorkPercentage > 50 && (
                                             <Text style={styles.communityRecommendationTag}>
-                                                <InlineIcon name={ICONS.work} size={15} /> Trabajar   <InlineIcon name={ICONS.people} size={15} /> {cafe.goodForWorkCount}
+                                                💻 Trabajar   👤👤 {cafe.goodForWorkCount}
                                             </Text>
                                         )}
                                     {cafe.goodForStudyPercentage !== null &&
                                         cafe.goodForStudyPercentage > 50 && (
                                             <Text style={styles.communityRecommendationTag}>
-                                                <InlineIcon name={ICONS.study} size={15} /> Estudiar   <InlineIcon name={ICONS.people} size={15} /> {cafe.goodForStudyCount}
+                                                📚 Estudiar   👤👤 {cafe.goodForStudyCount}
                                             </Text>
                                         )}
                                     {cafe.goodForDatePercentage !== null &&
                                         cafe.goodForDatePercentage > 50 && (
                                             <Text style={styles.communityRecommendationTag}>
-                                                <InlineIcon name={ICONS.date} size={15} /> Cita   <InlineIcon name={ICONS.people} size={15} /> {cafe.goodForDateCount}
+                                                ❤️ Cita   👤👤 {cafe.goodForDateCount}
                                             </Text>
                                         )}
                                 </View>
@@ -690,8 +687,8 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                     <Text style={styles.sectionTitle}>
                         Para trabajar
                     </Text>
-                    <CommunityAnswer icon={ICONS.wifi} label="Wi-Fi" value={wifiLabel} />
-                    <CommunityAnswer icon={ICONS.powerOutlets} label="Enchufes" value={powerOutletsLabel} />
+                    <CommunityAnswer label="📶 Wi-Fi" value={wifiLabel} />
+                    <CommunityAnswer label="🔌 Enchufes" value={powerOutletsLabel} />
                     {(!wifiLabel || !powerOutletsLabel) && (
                         <Text style={styles.communityNote}>
                             ¿Fuiste? Contalo en tu reseña.
@@ -703,9 +700,9 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                     <Text style={styles.sectionTitle}>
                         Opciones de comida
                     </Text>
-                    <CommunityAnswer icon={ICONS.vegetarian} label="Vegetariana" value={vegetarianLabel} />
-                    <CommunityAnswer icon={ICONS.vegan} label="Vegana" value={veganLabel} />
-                    <CommunityAnswer icon={ICONS.glutenFree} label="Sin TACC" value={glutenFreeLabel} />
+                    <CommunityAnswer label="🌱 Vegetariana" value={vegetarianLabel} />
+                    <CommunityAnswer label="🥑 Vegana" value={veganLabel} />
+                    <CommunityAnswer label="🌾 Sin TACC" value={glutenFreeLabel} />
                     {/* Para celíacos no alcanza con que haya algo sin gluten. */}
                     {glutenFreeLabel && (
                         <Text style={styles.communityNote}>
@@ -743,27 +740,27 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                                 <View style={styles.reviewDetails}>
                                     {review.coffeeRating !== null && (
                                         <Text style={styles.reviewDetail}>
-                                            <InlineIcon name={ICONS.coffee} size={14} /> Café: {'★'.repeat(review.coffeeRating)}
+                                            ☕ Café: {'★'.repeat(review.coffeeRating)}
                                         </Text>
                                     )}
                                     {review.foodRating !== null && (
                                         <Text style={styles.reviewDetail}>
-                                            <InlineIcon name={ICONS.food} size={14} /> Comida: {'★'.repeat(review.foodRating)}
+                                            🍰 Comida: {'★'.repeat(review.foodRating)}
                                         </Text>
                                     )}
                                     {review.serviceRating !== null && (
                                         <Text style={styles.reviewDetail}>
-                                            <InlineIcon name={ICONS.service} size={14} /> Servicio: {'★'.repeat(review.serviceRating)}
+                                            🤝 Servicio: {'★'.repeat(review.serviceRating)}
                                         </Text>
                                     )}
                                     {review.comfortRating !== null && (
                                         <Text style={styles.reviewDetail}>
-                                            <InlineIcon name={ICONS.comfort} size={14} /> Comodidad: {'★'.repeat(review.comfortRating)}
+                                            🪑 Comodidad: {'★'.repeat(review.comfortRating)}
                                         </Text>
                                     )}
                                     {review.quietRating !== null && (
                                         <Text style={styles.reviewDetail}>
-                                            <InlineIcon name={ICONS.quiet} size={14} /> Tranquilidad: {'★'.repeat(review.quietRating)}
+                                            🔇 Tranquilidad: {'★'.repeat(review.quietRating)}
                                         </Text>
                                     )}
                                     {(
@@ -778,17 +775,17 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                                             <View style={styles.reviewRecommendationTags}>
                                                 {review.goodForWork === true && (
                                                     <Text style={styles.reviewRecommendationTag}>
-                                                        <InlineIcon name={ICONS.work} size={14} /> Trabajar
+                                                        💻 Trabajar
                                                     </Text>
                                                 )}
                                                 {review.goodForStudy === true && (
                                                     <Text style={styles.reviewRecommendationTag}>
-                                                        <InlineIcon name={ICONS.study} size={14} /> Estudiar
+                                                        📚 Estudiar
                                                     </Text>
                                                 )}
                                                 {review.goodForDate === true && (
                                                     <Text style={styles.reviewRecommendationTag}>
-                                                        <InlineIcon name={ICONS.date} size={14} /> Cita
+                                                        ❤️ Cita
                                                     </Text>
                                                 )}
                                             </View>
@@ -847,7 +844,7 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                     }
                 >
                     <Text style={styles.addReviewButtonText}>
-                        <InlineIcon name={ICONS.writeReview} size={17} color="#FFFFFF" />  Escribir una reseña
+                        ✍️ Escribir una reseña
                     </Text>
                 </TouchableOpacity>
                 {(classifyExternalLink(cafe.website ?? '') ||
@@ -886,7 +883,7 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                                     }
                                 >
                                     <Text style={styles.contactButtonText}>
-                                        <InlineIcon name={ICONS.phone} size={15} /> Llamar
+                                        📞 Llamar
                                     </Text>
                                 </TouchableOpacity>
                             )}
