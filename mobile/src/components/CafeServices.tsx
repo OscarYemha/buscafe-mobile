@@ -1,5 +1,6 @@
 
 import { StyleSheet, Text, View } from 'react-native';
+import InlineIcon from './InlineIcon';
 import { CafeDetail } from '../types/CafeDetail';
 
 type Props = {
@@ -173,7 +174,11 @@ export default function CafeServices({ cafe }: Props) {
                                 ]}
                             >
                                 <Text style={styles.serviceText}>
-                                    {service.value ? '✓ ' : '✕ '}
+                                    <InlineIcon
+                                        name={service.value ? 'check' : 'close'}
+                                        size={14}
+                                        color={service.value ? '#39734A' : '#9A8578'}
+                                    />{' '}
                                     {service.label}
                                 </Text>
                             </View>

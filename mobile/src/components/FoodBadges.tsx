@@ -1,4 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
+import InlineIcon, { IconName } from './InlineIcon';
+import { ICONS } from '../data/icons';
 
 /** Lo que hace falta de un café para decidir las etiquetas. */
 export type FoodBadgesSource = {
@@ -14,6 +16,7 @@ export type FoodBadgeKey = 'vegetarian' | 'vegan' | 'gluten-free';
 
 type Badge = {
     key: FoodBadgeKey;
+    icon: IconName;
     label: string;
     accessibilityLabel: string;
     background: string;
@@ -25,29 +28,34 @@ export function foodBadgesFor(cafe: FoodBadgesSource): Badge[]
     // Sin el dato del server, el de Google (como antes).
     const vegetarian = cafe.hasVegetarianOption ?? cafe.servesVegetarianFood === true;
 
-    return [
+    const badges: Array<Badge | false> = [
         vegetarian && {
             key: 'vegetarian',
-            label: '🌱 Vegetariano',
+            icon: ICONS.vegetarian,
+            label: 'Vegetariano',
             accessibilityLabel: 'Tiene opción vegetariana',
             background: '#EAF3E6',
             color: '#39734A',
         },
         cafe.hasVeganOption === true && {
             key: 'vegan',
-            label: '🥑 Vegano',
+            icon: ICONS.vegan,
+            label: 'Vegano',
             accessibilityLabel: 'Tiene opción vegana',
             background: '#EEF2DF',
             color: '#5A6E24',
         },
         cafe.hasGlutenFreeOption === true && {
             key: 'gluten-free',
-            label: '🌾 Sin TACC',
+            icon: ICONS.glutenFree,
+            label: 'Sin TACC',
             accessibilityLabel: 'Tiene opción sin TACC',
             background: '#FBF0DC',
             color: '#9A5B1E',
         },
-    ].filter((badge): badge is Badge => Boolean(badge));
+    ];
+
+    return badges.filter((badge): badge is Badge => Boolean(badge));
 }
 
 type Props = {
@@ -84,7 +92,7 @@ export default function FoodBadges({ cafe, compact = false, plain = false, align
                         accessibilityLabel={badge.accessibilityLabel}
                     >
                         {index > 0 ? '  ·  ' : ''}
-                        {badge.label}
+                        <InlineIcon name={badge.icon} size={12} color={badge.color} /> {badge.label}
                     </Text>
                 ))}
             </Text>
@@ -110,7 +118,7 @@ export default function FoodBadges({ cafe, compact = false, plain = false, align
                             { color: badge.color },
                         ]}
                     >
-                        {badge.label}
+                        <InlineIcon name={badge.icon} size={compact ? 12 : 14} color={badge.color} /> {badge.label}
                     </Text>
                 </View>
             ))}

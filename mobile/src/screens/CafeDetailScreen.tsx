@@ -13,7 +13,9 @@ import {
 import { formatVotes } from '../utils/votes';
 import { describeAmenity } from '../utils/amenities';
 import { formatDistance } from '../utils/distance';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import InlineIcon, { IconName } from '../components/InlineIcon';
+import { ICONS } from '../data/icons';
 import {
     useCallback,
     useEffect,
@@ -38,12 +40,12 @@ import { classifyExternalLink } from '../utils/externalLinks';
 
 type Props = NativeStackScreenProps<RootStackParamlist, 'CafeDetail'>;
 
-/** "📶 Wi-Fi: Sí · 8 de 10…" o, sin respuestas, "Sin datos todavía" en gris. */
-function CommunityAnswer({ label, value }: { label: string; value: string | null })
+/** "Wi-Fi: Sí · 8 de 10…" con su ícono o, sin respuestas, "Sin datos todavía" en gris. */
+function CommunityAnswer({ icon, label, value }: { icon: IconName; label: string; value: string | null })
 {
     return (
         <Text style={styles.communityRating}>
-            {label}:{' '}
+            <InlineIcon name={icon} /> {label}:{' '}
             {value ?? <Text style={styles.noData}>Sin datos todavía</Text>}
         </Text>
     );
@@ -463,11 +465,11 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                         onPress={handleFavoritePress}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.favoriteIcon}>
-                            {isFavorite(cafe.googlePlaceId)
-                                ? '♥'
-                                : '♡'}
-                        </Text>
+                        <MaterialCommunityIcons
+                            name={isFavorite(cafe.googlePlaceId) ? 'heart' : 'heart-outline'}
+                            size={28}
+                            color="#6B3A22"
+                        />
                     </TouchableOpacity>
                 </View>
                 {cafe.photos.length > 0 && (
@@ -581,7 +583,7 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                                         key={hours}
                                         style={styles.info}
                                     >
-                                        🕐 {hours.charAt(0).toUpperCase() + hours.slice(1)}
+                                        <InlineIcon name={ICONS.hours} /> {hours.charAt(0).toUpperCase() + hours.slice(1)}
                                     </Text>
                                 )
                             )}
@@ -589,18 +591,19 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                     )}
                     {cafe.distanceKm !== null && (
                         <Text style={styles.info}>
-                            📏 {formatDistance(cafe.distanceKm)}
+                            <InlineIcon name={ICONS.distance} /> {formatDistance(cafe.distanceKm)}
                         </Text>
                     )}
                     <Text style={styles.infoAddress}>
-                        📍 {addressLabel}
+                        <InlineIcon name={ICONS.address} /> {addressLabel}
                     </Text>
                     <Text style={styles.infoPets}>
+                        <InlineIcon name={cafe.allowsDogs === false ? ICONS.noDogs : ICONS.dogs} />{' '}
                         {cafe.allowsDogs === true
-                            ? '🐕 Acepta perros'
+                            ? 'Acepta perros'
                             : cafe.allowsDogs === false
-                                ? '🚫🐕 No acepta perros'
-                                : '🐕 Perros: información no disponible'}
+                                ? 'No acepta perros'
+                                : 'Perros: información no disponible'}
                     </Text>
                 </View>
 
@@ -619,27 +622,27 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                         </Text>
                         {cafe.coffeeRating !== null && (
                             <Text style={styles.communityRating}>
-                                ☕ Café: {cafe.coffeeRating.toFixed(1)} / 5{formatVotes(cafe.coffeeRatingsCount)}
+                                <InlineIcon name={ICONS.coffee} /> Café: {cafe.coffeeRating.toFixed(1)} / 5{formatVotes(cafe.coffeeRatingsCount)}
                             </Text>
                         )}
                         {cafe.foodRating !== null && (
                             <Text style={styles.communityRating}>
-                                🍰 Comida: {cafe.foodRating.toFixed(1)} / 5{formatVotes(cafe.foodRatingsCount)}
+                                <InlineIcon name={ICONS.food} /> Comida: {cafe.foodRating.toFixed(1)} / 5{formatVotes(cafe.foodRatingsCount)}
                             </Text>
                         )}
                         {cafe.serviceRating !== null && (
                             <Text style={styles.communityRating}>
-                                🤝 Servicio: {cafe.serviceRating.toFixed(1)} / 5{formatVotes(cafe.serviceRatingsCount)}
+                                <InlineIcon name={ICONS.service} /> Servicio: {cafe.serviceRating.toFixed(1)} / 5{formatVotes(cafe.serviceRatingsCount)}
                             </Text>
                         )}
                         {cafe.comfortRating !== null && (
                             <Text style={styles.communityRating}>
-                                🪑 Comodidad: {cafe.comfortRating.toFixed(1)} / 5{formatVotes(cafe.comfortRatingsCount)}
+                                <InlineIcon name={ICONS.comfort} /> Comodidad: {cafe.comfortRating.toFixed(1)} / 5{formatVotes(cafe.comfortRatingsCount)}
                             </Text>
                         )}
                         {cafe.quietRating !== null && (
                             <Text style={styles.communityRating}>
-                                🔇 Tranquilidad: {cafe.quietRating.toFixed(1)} / 5{formatVotes(cafe.quietRatingsCount)}
+                                <InlineIcon name={ICONS.quiet} /> Tranquilidad: {cafe.quietRating.toFixed(1)} / 5{formatVotes(cafe.quietRatingsCount)}
                             </Text>
                         )}
                         {(
@@ -658,19 +661,19 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                                     {cafe.goodForWorkPercentage !== null &&
                                         cafe.goodForWorkPercentage > 50 && (
                                             <Text style={styles.communityRecommendationTag}>
-                                                💻 Trabajar   👤👤 {cafe.goodForWorkCount}
+                                                <InlineIcon name={ICONS.work} size={15} /> Trabajar   <InlineIcon name={ICONS.people} size={15} /> {cafe.goodForWorkCount}
                                             </Text>
                                         )}
                                     {cafe.goodForStudyPercentage !== null &&
                                         cafe.goodForStudyPercentage > 50 && (
                                             <Text style={styles.communityRecommendationTag}>
-                                                📚 Estudiar   👤👤 {cafe.goodForStudyCount}
+                                                <InlineIcon name={ICONS.study} size={15} /> Estudiar   <InlineIcon name={ICONS.people} size={15} /> {cafe.goodForStudyCount}
                                             </Text>
                                         )}
                                     {cafe.goodForDatePercentage !== null &&
                                         cafe.goodForDatePercentage > 50 && (
                                             <Text style={styles.communityRecommendationTag}>
-                                                ❤️ Cita   👤👤 {cafe.goodForDateCount}
+                                                <InlineIcon name={ICONS.date} size={15} /> Cita   <InlineIcon name={ICONS.people} size={15} /> {cafe.goodForDateCount}
                                             </Text>
                                         )}
                                 </View>
@@ -687,8 +690,8 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                     <Text style={styles.sectionTitle}>
                         Para trabajar
                     </Text>
-                    <CommunityAnswer label="📶 Wi-Fi" value={wifiLabel} />
-                    <CommunityAnswer label="🔌 Enchufes" value={powerOutletsLabel} />
+                    <CommunityAnswer icon={ICONS.wifi} label="Wi-Fi" value={wifiLabel} />
+                    <CommunityAnswer icon={ICONS.powerOutlets} label="Enchufes" value={powerOutletsLabel} />
                     {(!wifiLabel || !powerOutletsLabel) && (
                         <Text style={styles.communityNote}>
                             ¿Fuiste? Contalo en tu reseña.
@@ -700,9 +703,9 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                     <Text style={styles.sectionTitle}>
                         Opciones de comida
                     </Text>
-                    <CommunityAnswer label="🌱 Vegetariana" value={vegetarianLabel} />
-                    <CommunityAnswer label="🥑 Vegana" value={veganLabel} />
-                    <CommunityAnswer label="🌾 Sin TACC" value={glutenFreeLabel} />
+                    <CommunityAnswer icon={ICONS.vegetarian} label="Vegetariana" value={vegetarianLabel} />
+                    <CommunityAnswer icon={ICONS.vegan} label="Vegana" value={veganLabel} />
+                    <CommunityAnswer icon={ICONS.glutenFree} label="Sin TACC" value={glutenFreeLabel} />
                     {/* Para celíacos no alcanza con que haya algo sin gluten. */}
                     {glutenFreeLabel && (
                         <Text style={styles.communityNote}>
@@ -740,27 +743,27 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                                 <View style={styles.reviewDetails}>
                                     {review.coffeeRating !== null && (
                                         <Text style={styles.reviewDetail}>
-                                            ☕ Café: {'★'.repeat(review.coffeeRating)}
+                                            <InlineIcon name={ICONS.coffee} size={14} /> Café: {'★'.repeat(review.coffeeRating)}
                                         </Text>
                                     )}
                                     {review.foodRating !== null && (
                                         <Text style={styles.reviewDetail}>
-                                            🍰 Comida: {'★'.repeat(review.foodRating)}
+                                            <InlineIcon name={ICONS.food} size={14} /> Comida: {'★'.repeat(review.foodRating)}
                                         </Text>
                                     )}
                                     {review.serviceRating !== null && (
                                         <Text style={styles.reviewDetail}>
-                                            🤝 Servicio: {'★'.repeat(review.serviceRating)}
+                                            <InlineIcon name={ICONS.service} size={14} /> Servicio: {'★'.repeat(review.serviceRating)}
                                         </Text>
                                     )}
                                     {review.comfortRating !== null && (
                                         <Text style={styles.reviewDetail}>
-                                            🪑 Comodidad: {'★'.repeat(review.comfortRating)}
+                                            <InlineIcon name={ICONS.comfort} size={14} /> Comodidad: {'★'.repeat(review.comfortRating)}
                                         </Text>
                                     )}
                                     {review.quietRating !== null && (
                                         <Text style={styles.reviewDetail}>
-                                            🔇 Tranquilidad: {'★'.repeat(review.quietRating)}
+                                            <InlineIcon name={ICONS.quiet} size={14} /> Tranquilidad: {'★'.repeat(review.quietRating)}
                                         </Text>
                                     )}
                                     {(
@@ -775,17 +778,17 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                                             <View style={styles.reviewRecommendationTags}>
                                                 {review.goodForWork === true && (
                                                     <Text style={styles.reviewRecommendationTag}>
-                                                        💻 Trabajar
+                                                        <InlineIcon name={ICONS.work} size={14} /> Trabajar
                                                     </Text>
                                                 )}
                                                 {review.goodForStudy === true && (
                                                     <Text style={styles.reviewRecommendationTag}>
-                                                        📚 Estudiar
+                                                        <InlineIcon name={ICONS.study} size={14} /> Estudiar
                                                     </Text>
                                                 )}
                                                 {review.goodForDate === true && (
                                                     <Text style={styles.reviewRecommendationTag}>
-                                                        ❤️ Cita
+                                                        <InlineIcon name={ICONS.date} size={14} /> Cita
                                                     </Text>
                                                 )}
                                             </View>
@@ -844,7 +847,7 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                     }
                 >
                     <Text style={styles.addReviewButtonText}>
-                        ✍️ Escribir una reseña
+                        <InlineIcon name={ICONS.writeReview} size={17} color="#FFFFFF" />  Escribir una reseña
                     </Text>
                 </TouchableOpacity>
                 {(classifyExternalLink(cafe.website ?? '') ||
@@ -883,7 +886,7 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                                     }
                                 >
                                     <Text style={styles.contactButtonText}>
-                                        📞 Llamar
+                                        <InlineIcon name={ICONS.phone} size={15} /> Llamar
                                     </Text>
                                 </TouchableOpacity>
                             )}
@@ -948,9 +951,7 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                         style={styles.photoModalClose}
                         onPress={() => setSelectedPhotoIndex(null)}
                     >
-                        <Text style={styles.photoModalCloseText}>
-                            ✕
-                        </Text>
+                        <MaterialCommunityIcons name="close" size={30} color="#FFFFFF" />
                     </TouchableOpacity>
                     {selectedPhotoIndex !== null &&
                         cafe.photos[selectedPhotoIndex] && (
@@ -996,9 +997,7 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                                     )
                                 }
                             >
-                                <Text style={styles.photoModalArrowText}>
-                                    ❮
-                                </Text>
+                                <MaterialCommunityIcons name="chevron-left" size={36} color="#FFFFFF" />
                             </TouchableOpacity>
                         )}
                     {selectedPhotoIndex !== null &&
@@ -1011,9 +1010,7 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                                     )
                                 }
                             >
-                                <Text style={styles.photoModalArrowText}>
-                                    ❯
-                                </Text>
+                                <MaterialCommunityIcons name="chevron-right" size={36} color="#FFFFFF" />
                             </TouchableOpacity>
                         )}
                 </View>
@@ -1371,12 +1368,6 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
 
-    favoriteIcon: {
-        fontSize: 30,
-        lineHeight: 32,
-        color: '#6B3A22',
-    },
-
     cafePhoto: {
         width: 280,
         height: 190,
@@ -1433,12 +1424,6 @@ const styles = StyleSheet.create({
         right: 20,
         zIndex: 10,
         padding: 12,
-    },
-
-    photoModalCloseText: {
-        color: '#FFFFFF',
-        fontSize: 26,
-        fontWeight: 'bold',
     },
 
     photoModalNext: {

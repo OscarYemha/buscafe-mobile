@@ -8,6 +8,7 @@ import { priceLabels } from '../utils/price';
 import { CafeSummary } from '../types/CafeSummary';
 import { formatDistance } from '../utils/distance';
 import FoodBadges from './FoodBadges';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 type Props = {
     cafe: CafeSummary;
@@ -75,9 +76,11 @@ export default function NearbyCafeCard({
                         }}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.favoriteIcon}>
-                            {isFavorite ? '♥' : '♡'}
-                        </Text>
+                        <MaterialCommunityIcons
+                            name={isFavorite ? 'heart' : 'heart-outline'}
+                            size={26}
+                            color="#6B3A22"
+                        />
                     </TouchableOpacity>
                 )}
             </View>
@@ -222,11 +225,5 @@ const styles = StyleSheet.create({
         height: 36,
         alignItems: 'center',
         justifyContent: 'center',
-    },
-
-    favoriteIcon: {
-        fontSize: 28,
-        lineHeight: 30,
-        color: '#6B3A22',
     },
 });

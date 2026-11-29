@@ -11,6 +11,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useFavorites } from '../context/FavoritesContext';
 import { useAuth } from '../context/AuthContext';
 import { RootStackParamlist } from '../navigation/AppNavigator';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 type RootNavigation = NativeStackNavigationProp<RootStackParamlist>;
 
@@ -90,9 +91,11 @@ export default function FavoritesScreen()
                 {!isLoadingFavorites &&
                     favorites.length === 0 && (
                         <View style={styles.emptyContainer}>
-                            <Text style={styles.emptyIcon}>
-                                ♡
-                            </Text>
+                            <MaterialCommunityIcons
+                                name="heart-outline"
+                                size={44}
+                                color="#6B3A22"
+                            />
 
                             <Text style={styles.emptyTitle}>
                                 Todavía no guardaste cafés
@@ -158,9 +161,11 @@ export default function FavoritesScreen()
                                     }
                                 }}
                             >
-                                <Text style={styles.favoriteIcon}>
-                                    ♥
-                                </Text>
+                                <MaterialCommunityIcons
+                                    name="heart"
+                                    size={26}
+                                    color="#6B3A22"
+                                />
                             </TouchableOpacity>
                         </TouchableOpacity>
                     ))}
@@ -236,11 +241,6 @@ const styles = StyleSheet.create({
         paddingHorizontal: 24,
     },
 
-    emptyIcon: {
-        fontSize: 42,
-        color: '#6B3A22',
-    },
-
     emptyTitle: {
         marginTop: 14,
         fontSize: 18,
@@ -291,11 +291,5 @@ const styles = StyleSheet.create({
         marginLeft: 12,
         alignItems: 'center',
         justifyContent: 'center',
-    },
-
-    favoriteIcon: {
-        fontSize: 28,
-        lineHeight: 30,
-        color: '#6B3A22',
     },
 });
