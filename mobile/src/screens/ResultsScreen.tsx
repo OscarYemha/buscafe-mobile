@@ -406,11 +406,13 @@ const styles = StyleSheet.create({
         flex: 1,
     },
 
+    // Al final, la última tarjeta queda por encima del botón "Ir arriba"
+    // (bottom 70 + su alto + margen).
     list: {
         flexGrow: 1,
         gap: 14,
         paddingTop: 20,
-        paddingBottom: 30,
+        paddingBottom: 130,
     },
 
     message: {
@@ -462,7 +464,7 @@ const styles = StyleSheet.create({
         bottom: 70,
         backgroundColor: '#6B3A22',
         paddingHorizontal: 16,
-        paddingVertical: 12,
+        paddingVertical: 10,
         borderRadius: 24,
         elevation: 4,
     },

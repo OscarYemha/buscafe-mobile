@@ -417,9 +417,11 @@ const styles = StyleSheet.create({
     color: '#4A2416',
   },
 
+  // Al llegar al final, "Ver todos" queda a la misma altura que el botón
+  // "Ir arriba" (bottom: 70 en scrollTopButton). Cambiar los dos juntos.
   content: {
     paddingHorizontal: 20,
-    paddingBottom: 30,
+    paddingBottom: 70,
   },
 
   cafesContainer: {
@@ -465,7 +467,7 @@ const styles = StyleSheet.create({
     bottom: 70,
     backgroundColor: '#6B3A22',
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 10,
     borderRadius: 24,
     elevation: 4,
   },

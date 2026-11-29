@@ -915,8 +915,9 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                     }
                     accessibilityRole="button"
                 >
+                    <Ionicons name="flag-outline" size={16} color="#6B3A22" />
                     <Text style={styles.reportCafeLinkText}>
-                        ¿Algo no está bien? Reportá un problema
+                        Reportar un problema con esta cafetería
                     </Text>
                 </TouchableOpacity>
             </ScrollView>
@@ -1202,17 +1203,24 @@ const styles = StyleSheet.create({
         color: '#7A6254',
     },
 
+    // Botón secundario (con borde) debajo de "Cómo llegar".
     reportCafeLink: {
-        alignSelf: 'center',
-        marginTop: 18,
-        paddingVertical: 8,
-        paddingHorizontal: 12,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        marginTop: 12,
+        paddingVertical: 12,
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#D9C3AE',
+        borderRadius: 14,
     },
 
     reportCafeLinkText: {
-        fontSize: 13,
-        color: '#9A8578',
-        textDecorationLine: 'underline',
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#6B3A22',
     },
 
     reviewFooter: {
