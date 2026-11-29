@@ -15,7 +15,6 @@ import {
 } from 'react-native';
 import {
     SafeAreaView,
-    useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -43,7 +42,6 @@ export default function SearchScreen(
 )
 {
     const { isAuthenticated } = useAuth();
-    const insets = useSafeAreaInsets();
 
     const {
         isFavorite,
@@ -323,7 +321,10 @@ export default function SearchScreen(
                 contentContainerStyle={[
                     styles.resultsContent,
                     {
-                        paddingBottom: insets.bottom + 40,
+                        // Con "Ver más" al final, queda a la misma altura que
+                        // "Ir arriba" (bottom: 85); sin él, lo último queda
+                        // por encima del botón.
+                        paddingBottom: nextPageToken ? 85 : 140,
                     },
                 ]}
                 keyboardShouldPersistTaps="handled"
@@ -441,6 +442,28 @@ export default function SearchScreen(
                                 )
                             )}
 
+                            {/* Antes de "Ver más", que queda último y alineado con "Ir arriba". */}
+                            {searchResults.length > 0 && (
+                                <View style={styles.suggestBlock}>
+                                    <Text style={styles.suggestBlockText}>
+                                        ¿No está la que buscás?
+                                    </Text>
+                                    <TouchableOpacity
+                                        style={styles.suggestOutlineButton}
+                                        onPress={() =>
+                                            navigation.navigate('SuggestCafe', {
+                                                name: searchText.trim(),
+                                            })
+                                        }
+                                    >
+                                        <Ionicons name="add-circle-outline" size={18} color="#6B3A22" />
+                                        <Text style={styles.suggestOutlineButtonText}>
+                                            Sugerir una cafetería
+                                        </Text>
+                                    </TouchableOpacity>
+                                </View>
+                            )}
+
                             {searchResults.length >
                                 0 &&
                                 nextPageToken && (
@@ -467,20 +490,6 @@ export default function SearchScreen(
                                     </TouchableOpacity>
                                 )}
 
-                            {searchResults.length > 0 && (
-                                <TouchableOpacity
-                                    style={styles.suggestLink}
-                                    onPress={() =>
-                                        navigation.navigate('SuggestCafe', {
-                                            name: searchText.trim(),
-                                        })
-                                    }
-                                >
-                                    <Text style={styles.suggestLinkText}>
-                                        ¿No está la que buscás? Sugerila
-                                    </Text>
-                                </TouchableOpacity>
-                            )}
                         </View>
                     )}
             </ScrollView>
@@ -535,16 +544,33 @@ const styles = StyleSheet.create({
         color: '#FFFFFF',
     },
 
-    suggestLink: {
-        alignSelf: 'center',
-        paddingVertical: 10,
-        paddingHorizontal: 12,
+    suggestBlock: {
+        alignItems: 'center',
+        gap: 8,
+        marginTop: 8,
     },
 
-    suggestLinkText: {
+    suggestBlockText: {
         fontSize: 14,
         color: '#7A6254',
-        textDecorationLine: 'underline',
+    },
+
+    suggestOutlineButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingVertical: 9,
+        paddingHorizontal: 16,
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1.5,
+        borderColor: '#6B3A22',
+        borderRadius: 12,
+    },
+
+    suggestOutlineButtonText: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#6B3A22',
     },
 
     container: {
@@ -652,7 +678,7 @@ const styles = StyleSheet.create({
         bottom: 85,
         backgroundColor: '#6B3A22',
         paddingHorizontal: 16,
-        paddingVertical: 12,
+        paddingVertical: 10,
         borderRadius: 24,
         elevation: 4,
     },
