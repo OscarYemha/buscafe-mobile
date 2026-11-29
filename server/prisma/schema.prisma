@@ -46,7 +46,9 @@ model User {
   reviews   Review[]
   favorites Favorite[]
 
-  reviewReports ReviewReport[]
+  reviewReports  ReviewReport[]
+  cafeReports    CafeReport[]
+  cafeSuggestions CafeSuggestion[]
 }
 
 model Cafe {
@@ -145,4 +147,63 @@ model Favorite {
   @@unique([userId, cafeId])
   @@index([userId])
   @@index([cafeId])
+}
+
+/*
+ * Reportes y sugerencias de la comunidad sobre cafeterías. Nada tiene
+ * efecto hasta que Oscar lo revisa con scripts/moderation.ts.
+ */
+enum CafeReportReason {
+  CLOSED
+  NOT_A_CAFE
+  WRONG_INFO
+  OTHER
+}
+
+model CafeReport {
+  id        Int              @id @default(autoincrement())
+  createdAt DateTime         @default(now())
+  // Por googlePlaceId: el café puede no estar en la tabla Cafe.
+  googlePlaceId String
+  cafeName      String
+  reason        CafeReportReason
+  comment       String?
+  resolvedAt    DateTime?
+  resolution    String?
+
+  reporterId Int
+  reporter   User @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  // Un reporte por persona y café.
+  @@unique([googlePlaceId, reporterId])
+}
+
+model CafeSuggestion {
+  id         Int       @id @default(autoincrement())
+  createdAt  DateTime  @default(now())
+  name       String
+  address    String
+  comment    String?
+  resolvedAt DateTime?
+  resolution String?
+  // El lugar de Google que se habilitó, si se aprobó.
+  googlePlaceId String?
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum PlaceOverrideAction {
+  // No aparece en búsquedas ni en el mapa (cerró, no es cafetería...).
+  HIDE
+  // Aparece aunque el filtro de Google lo deje afuera (sin reseñas en
+  // Google o sin tipo de cafetería).
+  ALLOW
+}
+
+model PlaceOverride {
+  googlePlaceId String              @id
+  action        PlaceOverrideAction
+  note          String?
+  createdAt     DateTime            @default(now())
 }

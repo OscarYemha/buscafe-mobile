@@ -276,6 +276,30 @@ export default function AccountScreen()
                             </Text>
                         </TouchableOpacity>
 
+                        <View style={styles.menuDivider} />
+
+                        <TouchableOpacity
+                            style={styles.menuItem}
+                            onPress={() => {
+                                navigation.navigate('SuggestCafe');
+                            }}
+                        >
+                            <Ionicons
+                                name="add-circle-outline"
+                                size={24}
+                                color="#6B3A22"
+                                style={styles.menuIcon}
+                            />
+
+                            <Text style={styles.menuText}>
+                                Sugerir una cafetería
+                            </Text>
+
+                            <Text style={styles.chevron}>
+                                ›
+                            </Text>
+                        </TouchableOpacity>
+
                     </View>
 
                     <TouchableOpacity

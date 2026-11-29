@@ -190,6 +190,20 @@ export const createResourceRateLimiters = () => ({
             20,
             'Hiciste muchas denuncias en poco tiempo. Probá de nuevo más tarde.'
         ),
+    cafeReportsByUser:
+        byUser(
+            'cafe-reports-user',
+            HOUR,
+            10,
+            'Hiciste muchos reportes en poco tiempo. Probá de nuevo más tarde.'
+        ),
+    suggestionsByUser:
+        byUser(
+            'suggestions-user',
+            HOUR,
+            5,
+            'Hiciste muchas sugerencias en poco tiempo. Probá de nuevo más tarde.'
+        ),
     favoritesByUser:
         byUser(
             'favorites-user',

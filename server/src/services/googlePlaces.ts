@@ -6,6 +6,7 @@ import {
 import {
     calculateDistanceKm,
 } from '../utils/distance.js';
+import { loadPlaceOverrides, type PlaceOverrides } from './placeOverrides.js';
 
 
 const GOOGLE_TEXT_SEARCH_URL = 'https://places.googleapis.com/v1/places:searchText';
@@ -54,10 +55,28 @@ export type CafeSearchResult = {
  * cafetería (isCafe), seguir abierto como negocio y tener al menos una
  * reseña en Google. Los lugares sin reseñas suelen ser cargas falsas o
  * comercios que no son cafeterías aunque estén marcados así.
+ *
+ * La lista de lugares escondidos/habilitados a mano (placeOverrides) manda
+ * sobre todo lo demás, salvo que Google diga que cerró definitivamente.
  */
-export function shouldShowPlace(place: GooglePlace): boolean {
+const NO_OVERRIDES: PlaceOverrides = { hidden: new Set(), allowed: new Set() };
+
+export function shouldShowPlace(
+    place: GooglePlace,
+    overrides: PlaceOverrides = NO_OVERRIDES
+): boolean {
+    // Escondido a mano (reporte de la comunidad revisado por Oscar).
+    if (overrides.hidden.has(place.id)) {
+        return false;
+    }
+
     if (place.businessStatus === 'CLOSED_PERMANENTLY') {
         return false;
+    }
+
+    // Habilitado a mano (sugerencia aprobada): saltea el resto del filtro.
+    if (overrides.allowed.has(place.id)) {
+        return true;
     }
 
     if (!place.userRatingCount || place.userRatingCount < 1) {
@@ -201,6 +220,8 @@ export async function searchAllCafesByText(
     latitude: number,
     longitude: number
 ): Promise<GooglePlace[]> {
+    const overrides = await loadPlaceOverrides();
+
     const places: GooglePlace[] = [];
 
     let pageToken: string | undefined;
@@ -241,7 +262,7 @@ export async function searchAllCafesByText(
         uniquePlaces.filter((place) => {
             if (
                 !place.location ||
-                !shouldShowPlace(place)
+                !shouldShowPlace(place, overrides)
             ) {
                 return false;
             }
@@ -341,6 +362,8 @@ export async function searchCafesNearby(
     latitude: number,
     longitude: number
 ): Promise<GooglePlace[]> {
+    const overrides = await loadPlaceOverrides();
+
     const offsetLatitude = 0.0045;
 
     const offsetLongitude =
@@ -412,7 +435,7 @@ export async function searchCafesNearby(
                 );
             });
 
-    return nearbyPlaces.filter(shouldShowPlace);
+    return nearbyPlaces.filter((place) => shouldShowPlace(place, overrides));
 }
 
 async function searchPlacesByQuery(
@@ -493,6 +516,8 @@ export async function searchCafes(
     pageToken?: string,
     resolvedQuery?: string
 ): Promise<CafeSearchResult> {
+    const overrides = await loadPlaceOverrides();
+
     const normalizedQuery =
         query.trim();
 
@@ -507,7 +532,7 @@ export async function searchCafes(
         return {
             places: page.places.filter((place) =>
                 place.location &&
-                shouldShowPlace(place)
+                shouldShowPlace(place, overrides)
             ),
             nextPageToken:
                 page.nextPageToken ?? null,
@@ -523,7 +548,7 @@ export async function searchCafes(
     const directCafes =
         directPage.places.filter((place) =>
             place.location &&
-            shouldShowPlace(place)
+            shouldShowPlace(place, overrides)
         );
 
     if (directCafes.length > 0)
@@ -547,7 +572,7 @@ export async function searchCafes(
     return {
         places: areaPage.places.filter((place) =>
             place.location &&
-            shouldShowPlace(place)
+            shouldShowPlace(place, overrides)
         ),
         nextPageToken:
             areaPage.nextPageToken ?? null,

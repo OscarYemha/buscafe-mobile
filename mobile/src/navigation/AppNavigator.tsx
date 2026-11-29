@@ -20,6 +20,7 @@ import SearchScreen from '../screens/SearchScreen';
 import EditProfileScreen from '../screens/EditProfileScreen';
 import ChangePasswordScreen from '../screens/ChangePasswordScreen';
 import MyReviewsScreen from '../screens/MyReviewsScreen';
+import SuggestCafeScreen from '../screens/SuggestCafeScreen';
 import ForgotPasswordScreen from '../screens/ForgotPasswordScreen';
 import ResetPasswordScreen from '../screens/ResetPasswordScreen';
 import DeleteAccountScreen from '../screens/DeleteAccountScreen';
@@ -50,6 +51,10 @@ export type RootStackParamlist = {
     EditReview: {
         review: MyReview;
     };
+    SuggestCafe: {
+        /** Lo que se buscó, para precargar el nombre. */
+        name?: string;
+    } | undefined;
     Login: {
         returnTo?: 'previous' | 'Home' | 'Account';
     } | undefined;
@@ -350,6 +355,14 @@ export default function AppNavigator()
                 component={AddReviewScreen}
                 options={{
                     title: 'Editar reseña',
+                }}
+            />
+
+            <Stack.Screen
+                name="SuggestCafe"
+                component={SuggestCafeScreen}
+                options={{
+                    title: 'Sugerir una cafetería',
                 }}
             />
 

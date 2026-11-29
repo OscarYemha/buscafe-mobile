@@ -121,3 +121,39 @@ describe('shouldShowPlace: qué lugares de Google se listan', () =>
         expect(shouldShowPlace(cafe({ displayName: { text: 'Estación de servicio YPF' } }))).toBe(false);
     });
 });
+
+describe('shouldShowPlace con lugares escondidos o habilitados a mano', () =>
+{
+    const base = {
+        id: 'ChIJ_lugar',
+        displayName: { text: 'Lugar' },
+        formattedAddress: 'Calle 1',
+        location: { latitude: 0, longitude: 0 },
+    } as GooglePlace;
+    const overrides = (hidden: string[], allowed: string[]) => ({
+        hidden: new Set(hidden),
+        allowed: new Set(allowed),
+    });
+
+    it('un lugar escondido no se muestra aunque sea una cafetería válida', () =>
+    {
+        const cafe = { ...base, types: ['cafe'], primaryType: 'cafe', userRatingCount: 50 } as GooglePlace;
+
+        expect(shouldShowPlace(cafe, overrides(['ChIJ_lugar'], []))).toBe(false);
+    });
+
+    it('un lugar habilitado se muestra aunque no tenga reseñas ni tipo de cafetería', () =>
+    {
+        const bakery = { ...base, types: ['bakery'], primaryType: 'bakery', userRatingCount: 0 } as GooglePlace;
+
+        expect(shouldShowPlace(bakery)).toBe(false);
+        expect(shouldShowPlace(bakery, overrides([], ['ChIJ_lugar']))).toBe(true);
+    });
+
+    it('habilitado pero cerrado definitivamente según Google: no se muestra', () =>
+    {
+        const closed = { ...base, businessStatus: 'CLOSED_PERMANENTLY' } as GooglePlace;
+
+        expect(shouldShowPlace(closed, overrides([], ['ChIJ_lugar']))).toBe(false);
+    });
+});

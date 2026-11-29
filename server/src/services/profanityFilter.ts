@@ -147,7 +147,12 @@ export function containsProfanity(text: string): boolean
     return findProfanity(text) !== null;
 }
 
-export type FilterContext = 'reseña nueva' | 'edición de reseña' | 'nombre';
+export type FilterContext =
+    | 'reseña nueva'
+    | 'edición de reseña'
+    | 'nombre'
+    | 'reporte de cafetería'
+    | 'sugerencia de cafetería';
 
 /*
  * Para usar en las rutas: además de decidir, deja en el log qué palabra
@@ -170,6 +175,9 @@ export function rejectsProfanity(text: string, context: FilterContext): boolean
 
 export const PROFANITY_REVIEW_MESSAGE =
     'Tu reseña tiene lenguaje que no está permitido. Revisala y probá de nuevo.';
+
+export const PROFANITY_MESSAGE =
+    'Tu mensaje tiene lenguaje que no está permitido. Revisalo y probá de nuevo.';
 
 export const PROFANITY_NAME_MESSAGE =
     'Ese nombre tiene lenguaje que no está permitido. Probá con otro.';

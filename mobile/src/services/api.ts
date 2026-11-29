@@ -325,6 +325,59 @@ export async function reportReview(
     }
 }
 
+export type CafeReportReason = 'CLOSED' | 'NOT_A_CAFE' | 'WRONG_INFO' | 'OTHER';
+
+async function postWithSession(
+    path: string,
+    body: object,
+    fallbackMessage: string
+): Promise<void>
+{
+    const token = await SecureStore.getItemAsync('auth_token');
+
+    if (!token)
+    {
+        throw new Error('Tenés que iniciar sesión para hacer esto');
+    }
+
+    const response = await fetch(`${API_URL}${path}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(body),
+    });
+
+    await throwIfUnauthorized(response.status, token);
+
+    if (!response.ok)
+    {
+        throw await apiErrorFromResponse(response, fallbackMessage);
+    }
+}
+
+/** Reporta un problema con una cafetería (cerró, no es cafetería...). */
+export async function reportCafe(
+    googlePlaceId: string,
+    data: { reason: CafeReportReason; comment?: string; cafeName: string }
+): Promise<void>
+{
+    await postWithSession(
+        `/cafes/place/${encodeURIComponent(googlePlaceId)}/report`,
+        data,
+        'No se pudo enviar el reporte'
+    );
+}
+
+/** Sugiere una cafetería que no aparece en la app. */
+export async function suggestCafe(
+    data: { name: string; address: string; comment?: string }
+): Promise<void>
+{
+    await postWithSession('/suggestions', data, 'No se pudo enviar la sugerencia');
+}
+
 export type AuthUser = {
     id: number;
     name: string;

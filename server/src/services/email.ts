@@ -388,3 +388,16 @@ export const sendModerationNotice =
             `,
         });
     };
+
+/** Aviso simple a quien modera: líneas de texto y comandos para resolver. */
+export const sendAdminNotice =
+    async (to: string, subject: string, lines: string[], commands: string[]) =>
+        sendOrThrow({
+            from: 'BusCafé <onboarding@resend.dev>',
+            to,
+            subject,
+            html: `
+                ${lines.map((line) => `<p>${escapeHtml(line)}</p>`).join('')}
+                <p>Desde server/:<br>${commands.map((command) => `<code>${escapeHtml(command)}</code>`).join('<br>')}</p>
+            `,
+        });

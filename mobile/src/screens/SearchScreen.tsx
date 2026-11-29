@@ -384,13 +384,33 @@ export default function SearchScreen(
                         >
                             {searchResults.length ===
                                 0 && (
-                                <Text
-                                    style={
-                                        styles.message
-                                    }
-                                >
-                                    No se encontraron cafeterías para esta búsqueda.
-                                </Text>
+                                <>
+                                    <Text
+                                        style={
+                                            styles.message
+                                        }
+                                    >
+                                        No se encontraron cafeterías para esta búsqueda.
+                                    </Text>
+
+                                    <View style={styles.suggestCard}>
+                                        <Text style={styles.suggestCardText}>
+                                            ¿Conocés una cafetería que no aparece?
+                                        </Text>
+                                        <TouchableOpacity
+                                            style={styles.suggestCardButton}
+                                            onPress={() =>
+                                                navigation.navigate('SuggestCafe', {
+                                                    name: searchText.trim(),
+                                                })
+                                            }
+                                        >
+                                            <Text style={styles.suggestCardButtonText}>
+                                                Sugerila
+                                            </Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                </>
                             )}
 
                             {sortedSearchResults.map(
@@ -446,6 +466,21 @@ export default function SearchScreen(
                                         </Text>
                                     </TouchableOpacity>
                                 )}
+
+                            {searchResults.length > 0 && (
+                                <TouchableOpacity
+                                    style={styles.suggestLink}
+                                    onPress={() =>
+                                        navigation.navigate('SuggestCafe', {
+                                            name: searchText.trim(),
+                                        })
+                                    }
+                                >
+                                    <Text style={styles.suggestLinkText}>
+                                        ¿No está la que buscás? Sugerila
+                                    </Text>
+                                </TouchableOpacity>
+                            )}
                         </View>
                     )}
             </ScrollView>
@@ -469,6 +504,49 @@ export default function SearchScreen(
 }
 
 const styles = StyleSheet.create({
+    // Sugerir una cafetería que no aparece.
+    suggestCard: {
+        alignItems: 'center',
+        gap: 12,
+        padding: 18,
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#E8D9C7',
+        borderRadius: 16,
+    },
+
+    suggestCardText: {
+        fontSize: 15,
+        fontWeight: '600',
+        color: '#4A2416',
+        textAlign: 'center',
+    },
+
+    suggestCardButton: {
+        paddingVertical: 10,
+        paddingHorizontal: 24,
+        backgroundColor: '#6B3A22',
+        borderRadius: 12,
+    },
+
+    suggestCardButtonText: {
+        fontSize: 15,
+        fontWeight: '700',
+        color: '#FFFFFF',
+    },
+
+    suggestLink: {
+        alignSelf: 'center',
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+    },
+
+    suggestLinkText: {
+        fontSize: 14,
+        color: '#7A6254',
+        textDecorationLine: 'underline',
+    },
+
     container: {
         flex: 1,
         backgroundColor: '#F8F1E7',

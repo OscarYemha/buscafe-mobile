@@ -39,6 +39,11 @@ bajarlo con `expo install --fix`.
   para reseñas, `--ban-user`/`--unsuspend-user <id>` para usuarios. Las
   palabras bloqueadas están en server/src/services/profanityFilter.ts:
   cada palabra nueva, con test.
+- Reportes y sugerencias de cafeterías: llegan por mail y se resuelven
+  con el mismo script (`--find-place "nombre, dirección"` para el ID de
+  Google, `--hide-cafe`/`--allow-cafe <id>`, `--dismiss-…`). Un lugar
+  habilitado aparece siempre al buscarlo por nombre, pero en "Cerca de
+  vos" solo si Google lo devuelve al buscar cafeterías.
 - Fotos huérfanas en producción: `npx tsx scripts/clean-orphan-avatars.ts`
   en server/ con PROD_DATABASE_URL (solo lista; `--apply` borra). Se
   corrió el 2026-11-26: borró 6 archivos y quedó solo la foto actual.
@@ -84,9 +89,6 @@ si llega el aviso, reactivarlo en Actions.
   Candidatos con .com.ar y .app libres (nov 2026): Pocillo, Cafenauta,
   Cafezona. Falta que Oscar los busque en el INPI (clases 9, 42 y 43).
   Competencia directa: Cafeteamo, Cafeteando, Buen Café.
-- Sugerencias de usuarios: reportar una cafetería (no existe, no es
-  cafetería, cerró) y sugerir agregar una que Google no muestra. Oscar
-  revisa cada sugerencia antes de que tenga efecto. Diseñar antes.
 - Política de privacidad publicada (la app usa ubicación, email y fotos).
 - Moderación, siguiente paso si hay volumen: clasificar reseñas con IA.
   El bloqueo entre usuarios se descartó (nov 2026): la suspensión por
