@@ -1,0 +1,71 @@
+# Tests en cada PR y en cada push a master: si algo se rompe, el PR muestra
+# una cruz roja antes de mergear. Mismos chequeos que pide CLAUDE.md al
+# terminar cada cambio.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+# Un push nuevo a la misma rama cancela la corrida anterior.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: Server (tests y build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    env:
+      # prisma generate no se conecta, pero la config pide una URL. Nunca
+      # una base real: los tests usan un fake en memoria.
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      DIRECT_URL: postgresql://ci:ci@localhost:5432/ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - run: npm ci
+
+      # El cliente de Prisma no está en git (src/generated/ está ignorado).
+      - run: npx prisma generate --config prisma7.config.ts
+
+      - run: npm test
+
+      - run: npm run build
+
+  mobile:
+    name: Mobile (tipos y tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - run: npm ci
+
+      - run: npx tsc --noEmit
+
+      # No hay script "test" a propósito (ver jest.config.js).
+      - run: npx jest --ci
