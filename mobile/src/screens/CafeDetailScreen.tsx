@@ -24,10 +24,11 @@ import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamlist } from '../navigation/AppNavigator';
-import { getCafeDetails, isInvalidSessionError, reportReview, ReportReason } from '../services/api';
+import { CafeReportReason, getCafeDetails, isInvalidSessionError, reportCafe, reportReview, ReportReason } from '../services/api';
 import { isApiError, formatWaitTime } from '../services/apiError';
 import { getErrorMessage } from '../utils/errorMessages';
 import ReportReviewModal from '../components/ReportReviewModal';
+import ReportCafeModal from '../components/ReportCafeModal';
 import { CafeDetail } from '../types/CafeDetail';
 import CafeServices from '../components/CafeServices';
 import { priceLabels } from '../utils/price';
@@ -71,6 +72,79 @@ export default function CafeDetailScreen({ route, navigation }: Props)
     const [reportingReviewId, setReportingReviewId] = useState<number | null>(null);
     const [isReporting, setIsReporting] = useState(false);
     const [reportedReviewIds, setReportedReviewIds] = useState<number[]>([]);
+
+    // Reportar un problema con la cafetería.
+    const [isCafeReportOpen, setIsCafeReportOpen] = useState(false);
+    const [isReportingCafe, setIsReportingCafe] = useState(false);
+
+    const askToLogIn = (message: string) =>
+        Alert.alert(
+            'Iniciá sesión',
+            message,
+            [
+                { text: 'Cancelar', style: 'cancel' },
+                {
+                    text: 'Iniciar sesión',
+                    onPress: () => navigation.navigate('Login', { returnTo: 'previous' }),
+                },
+            ]
+        );
+
+    const sendCafeReport = async (reason: CafeReportReason, comment: string) =>
+    {
+        if (!cafe)
+        {
+            return;
+        }
+
+        setIsReportingCafe(true);
+
+        try
+        {
+            await reportCafe(cafe.googlePlaceId, {
+                reason,
+                comment: comment || undefined,
+                cafeName: cafe.name,
+            });
+
+            setIsCafeReportOpen(false);
+            Alert.alert('Gracias por avisar', 'Vamos a revisar este lugar.');
+        }
+        catch (reportError)
+        {
+            setIsCafeReportOpen(false);
+
+            // Con la sesión vencida, AuthContext ya cierra la sesión.
+            if (isInvalidSessionError(reportError))
+            {
+                return;
+            }
+
+            console.error('Error al reportar la cafetería:', reportError);
+
+            if (
+                isApiError(reportError) &&
+                reportError.status === 429 &&
+                reportError.retryAfterSeconds !== null
+            )
+            {
+                Alert.alert(
+                    'Demasiados reportes',
+                    `Podés volver a intentar en ${formatWaitTime(reportError.retryAfterSeconds)}.`
+                );
+                return;
+            }
+
+            Alert.alert(
+                'No se pudo enviar el reporte',
+                getErrorMessage(reportError, 'Intentá nuevamente en un rato.')
+            );
+        }
+        finally
+        {
+            setIsReportingCafe(false);
+        }
+    };
 
     const startReport = (reviewId: number) =>
     {
@@ -831,6 +905,20 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                         {'  '}Cómo llegar
                     </Text>
                 </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={styles.reportCafeLink}
+                    onPress={() =>
+                        isAuthenticated
+                            ? setIsCafeReportOpen(true)
+                            : askToLogIn('Para reportar un problema con este lugar tenés que iniciar sesión.')
+                    }
+                    accessibilityRole="button"
+                >
+                    <Text style={styles.reportCafeLinkText}>
+                        ¿Algo no está bien? Reportá un problema
+                    </Text>
+                </TouchableOpacity>
             </ScrollView>
             <Modal
                 visible={selectedPhotoIndex !== null}
@@ -929,6 +1017,13 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                         )}
                 </View>
             </Modal>
+
+            <ReportCafeModal
+                visible={isCafeReportOpen}
+                isSubmitting={isReportingCafe}
+                onSubmit={(reason, comment) => void sendCafeReport(reason, comment)}
+                onClose={() => setIsCafeReportOpen(false)}
+            />
 
             <ReportReviewModal
                 visible={reportingReviewId !== null}
@@ -1105,6 +1200,19 @@ const styles = StyleSheet.create({
         fontSize: 14,
         lineHeight: 20,
         color: '#7A6254',
+    },
+
+    reportCafeLink: {
+        alignSelf: 'center',
+        marginTop: 18,
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+    },
+
+    reportCafeLinkText: {
+        fontSize: 13,
+        color: '#9A8578',
+        textDecorationLine: 'underline',
     },
 
     reviewFooter: {
