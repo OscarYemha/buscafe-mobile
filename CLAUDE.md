@@ -16,6 +16,9 @@ bajarlo con `expo install --fix`.
 - Un commit por paso, mensajes estilo Conventional Commits en castellano.
 - Al terminar: `npm test` y `npm run build` en server/; `npx tsc --noEmit`
   y `npx jest` en mobile/ (no hay script `test` a propósito: ver jest.config.js).
+  Lo mismo corre en GitHub Actions en cada PR (.github/workflows/ci.yml):
+  no mergear con la cruz roja. Los tests no pueden depender de server/.env
+  (el CI no lo tiene): mockear prisma, supabase y email como los demás.
 
 ## Base de datos: reglas estrictas
 - server/.env apunta a Postgres LOCAL (localhost:5432). Las URLs de
