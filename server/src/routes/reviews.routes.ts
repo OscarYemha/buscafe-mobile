@@ -14,9 +14,18 @@ import { createResourceRateLimiters } from '../middleware/rateLimit.js';
 import { PROFANITY_REVIEW_MESSAGE, rejectsProfanity } from '../services/profanityFilter.js';
 import { sendReviewHiddenEmail } from '../services/email.js';
 import { reviewProfileAfterReport } from '../services/userModeration.js';
+import { formatArgentinaDateTime } from '../lib/dates.js';
 
 const router = Router();
 const limits = createResourceRateLimiters();
+
+/*
+ * Una persona puede reseñar varias veces el mismo café (por ejemplo, una
+ * por visita) y todas cuentan, pero con al menos este tiempo entre una y
+ * otra: alguien puede volver al día siguiente, no llenar un café de
+ * reseñas en una tarde.
+ */
+export const SAME_CAFE_REVIEW_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 function isOptionalRating(value: unknown): boolean
 {
@@ -204,6 +213,28 @@ router.post('/', requireAuth, limits.reviewsByUser, async (req: AuthenticatedReq
             }
 
             return res.status(200).json(existing);
+        }
+
+        // Antes de consultar a Google: un intento rechazado no gasta una llamada.
+        const recentReview = await prisma.review.findFirst({
+            where: {
+                userId,
+                cafe: { googlePlaceId: normalizedPlaceId },
+                createdAt: { gt: new Date(Date.now() - SAME_CAFE_REVIEW_INTERVAL_MS) },
+            },
+            orderBy: { createdAt: 'desc' },
+            select: { createdAt: true },
+        });
+
+        if (recentReview)
+        {
+            const allowedFrom = new Date(
+                recentReview.createdAt.getTime() + SAME_CAFE_REVIEW_INTERVAL_MS
+            );
+
+            return res.status(409).json({
+                error: `Ya escribiste una reseña de este café en las últimas 24 horas. Podés editarla desde Mis reseñas o escribir otra a partir del ${formatArgentinaDateTime(allowedFrom)}.`,
+            });
         }
 
         let cafe;

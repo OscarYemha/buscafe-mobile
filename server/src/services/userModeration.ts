@@ -1,4 +1,5 @@
 import prisma from '../lib/prisma.js';
+import { formatArgentinaDateTime } from '../lib/dates.js';
 import {
     sendAccountSuspendedEmail,
     sendModerationNotice,
@@ -24,19 +25,7 @@ export const SUSPENSION_MS = 24 * 60 * 60 * 1000;
 export const BANNED_MESSAGE =
     'Tu cuenta fue dada de baja por incumplir las normas de la comunidad.';
 
-/** "29/11/2026, 15:30" en hora de Argentina. */
-export function formatArgentinaDateTime(date: Date): string
-{
-    return date.toLocaleString('es-AR', {
-        timeZone: 'America/Argentina/Buenos_Aires',
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-    });
-}
+export { formatArgentinaDateTime };
 
 export function suspendedMessage(until: Date): string
 {

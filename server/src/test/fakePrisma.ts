@@ -33,7 +33,7 @@ const matches = (row: Row, where: Where): boolean =>
             !(condition instanceof Date)
         )
         {
-            const c = condition as { not?: unknown; lt?: number; gte?: Date | number };
+            const c = condition as { not?: unknown; lt?: number; gte?: Date | number; gt?: Date | number };
 
             if ('not' in c && value === c.not)
             {
@@ -46,6 +46,11 @@ const matches = (row: Row, where: Where): boolean =>
             }
 
             if (c.gte !== undefined && !(value !== null && value !== undefined && (value as number) >= (c.gte as number)))
+            {
+                return false;
+            }
+
+            if (c.gt !== undefined && !(value !== null && value !== undefined && (value as number) > (c.gt as number)))
             {
                 return false;
             }
@@ -393,6 +398,32 @@ export const fakePrisma = {
         },
         count: async ({ where = {} }: Args) =>
             db.reviews.rows.filter((row) => matches(row, where)).length,
+        // Solo lo que usa el control de 24 h: filtro por cafe.googlePlaceId,
+        // orden por createdAt desc.
+        findFirst: async ({ where = {} }: Args) =>
+        {
+            const { cafe: cafeWhere, ...rest } = where as { cafe?: Where } & Where;
+
+            const rows = db.reviews.rows
+                .filter((row) =>
+                {
+                    if (!matches(row, rest))
+                    {
+                        return false;
+                    }
+
+                    if (!cafeWhere)
+                    {
+                        return true;
+                    }
+
+                    const cafe = db.cafes.find({ id: row.cafeId });
+                    return cafe !== undefined && matches(cafe, cafeWhere);
+                })
+                .sort((a, b) => (b.createdAt as Date).getTime() - (a.createdAt as Date).getTime());
+
+            return rows[0] ? { ...rows[0] } : null;
+        },
     },
     reviewReport: {
         create: async ({ data = {} }: Args) =>
