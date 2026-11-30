@@ -770,7 +770,7 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                     }
                     accessibilityRole="button"
                 >
-                    <Ionicons name="flag-outline" size={16} color="#FFFFFF" />
+                    <Ionicons name="flag-outline" size={16} color="#6B3A22" />
                     <Text style={styles.reportCafeLinkText}>
                         Reportar un problema con esta cafetería
                     </Text>
@@ -1001,7 +1001,7 @@ const styles = StyleSheet.create({
     },
 
     contactButton: {
-        backgroundColor: '#6B3A22',
+        backgroundColor: '#F3E4C8',
         borderRadius: 12,
         paddingHorizontal: 12,
         paddingVertical: 9,
@@ -1010,7 +1010,7 @@ const styles = StyleSheet.create({
     contactButtonText: {
         fontSize: 14,
         fontWeight: '600',
-        color: '#FFFFFF',
+        color: '#6B3A22',
     },
 
 
@@ -1026,14 +1026,16 @@ const styles = StyleSheet.create({
         gap: 8,
         marginTop: 12,
         paddingVertical: 12,
-        backgroundColor: '#6B3A22',
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#D9C3AE',
         borderRadius: 14,
     },
 
     reportCafeLinkText: {
         fontSize: 14,
         fontWeight: '600',
-        color: '#FFFFFF',
+        color: '#6B3A22',
     },
 
 
@@ -1041,8 +1043,8 @@ const styles = StyleSheet.create({
 
 
 
-    // Mismo margen de abajo que las tarjetas de reseña: separa del botón
-    // "Escribir una reseña".
+    // Mismos colores que "Cómo llegar". El margen de abajo, igual al de las
+    // tarjetas de reseña, lo separa de "Escribir una reseña".
     allReviewsButton: {
         alignItems: 'center',
         marginBottom: 12,
@@ -1073,13 +1075,13 @@ const styles = StyleSheet.create({
         paddingHorizontal: 12,
         paddingVertical: 8,
         borderRadius: 12,
-        backgroundColor: '#6B3A22',
+        backgroundColor: '#F3E4C8',
     },
 
     addReviewButtonText: {
         fontSize: 14,
         fontWeight: '600',
-        color: '#FFFFFF',
+        color: '#6B3A22',
     },
 
 

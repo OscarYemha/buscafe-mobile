@@ -16,9 +16,10 @@ import { ReviewOrder, sortReviews } from '../utils/sortReviews';
 type Props = NativeStackScreenProps<RootStackParamlist, 'CafeReviews'>;
 
 const ORDERS: { value: ReviewOrder; label: string }[] = [
-    { value: 'recent', label: 'Más recientes' },
-    { value: 'best', label: 'Mejor puntuadas' },
-    { value: 'worst', label: 'Peor puntuadas' },
+    // Cortos para que entren los tres en una línea en pantallas angostas.
+    { value: 'recent', label: 'Recientes' },
+    { value: 'best', label: 'Mejor puntaje' },
+    { value: 'worst', label: 'Peor puntaje' },
 ];
 
 /*
@@ -55,7 +56,12 @@ export default function CafeReviewsScreen({ route, navigation }: Props)
                             accessibilityRole="button"
                             accessibilityState={{ selected: order === option.value }}
                         >
-                            <Text style={[styles.orderText, order === option.value && styles.orderTextActive]}>
+                            <Text
+                                style={[styles.orderText, order === option.value && styles.orderTextActive]}
+                                numberOfLines={1}
+                                adjustsFontSizeToFit
+                                minimumFontScale={0.85}
+                            >
                                 {option.label}
                             </Text>
                         </TouchableOpacity>
@@ -95,17 +101,19 @@ const styles = StyleSheet.create({
         color: '#7A6254',
     },
 
+    // Los tres en una fila, del mismo ancho.
     orders: {
         flexDirection: 'row',
-        flexWrap: 'wrap',
         gap: 8,
         marginTop: 10,
         marginBottom: 16,
     },
 
     orderChip: {
-        paddingVertical: 7,
-        paddingHorizontal: 12,
+        flex: 1,
+        alignItems: 'center',
+        paddingVertical: 8,
+        paddingHorizontal: 6,
         backgroundColor: '#FFFFFF',
         borderWidth: 1,
         borderColor: '#E8D9C7',
