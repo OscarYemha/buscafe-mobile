@@ -13,7 +13,7 @@ import {
 import { formatVotes } from '../utils/votes';
 import { describeAmenity } from '../utils/amenities';
 import { formatDistance } from '../utils/distance';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import {
     useCallback,
     useEffect,
@@ -24,10 +24,11 @@ import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamlist } from '../navigation/AppNavigator';
-import { CafeReportReason, getCafeDetails, isInvalidSessionError, reportCafe, reportReview, ReportReason } from '../services/api';
+import { CafeReportReason, getCafeDetails, isInvalidSessionError, reportCafe } from '../services/api';
 import { isApiError, formatWaitTime } from '../services/apiError';
 import { getErrorMessage } from '../utils/errorMessages';
-import ReportReviewModal from '../components/ReportReviewModal';
+import ReviewCard from '../components/ReviewCard';
+import { useReviewReport } from '../hooks/useReviewReport';
 import ReportCafeModal from '../components/ReportCafeModal';
 import { CafeDetail } from '../types/CafeDetail';
 import CafeServices from '../components/CafeServices';
@@ -37,6 +38,9 @@ import { useFavorites } from '../context/FavoritesContext';
 import { classifyExternalLink } from '../utils/externalLinks';
 
 type Props = NativeStackScreenProps<RootStackParamlist, 'CafeDetail'>;
+
+/** Reseñas que se muestran en el detalle; el resto, en "Todas las reseñas". */
+const REVIEWS_IN_DETAIL = 3;
 
 /** "📶 Wi-Fi: Sí · 8 de 10…" o, sin respuestas, "Sin datos todavía" en gris. */
 function CommunityAnswer({ label, value }: { label: string; value: string | null })
@@ -53,7 +57,7 @@ export default function CafeDetailScreen({ route, navigation }: Props)
 {
     const { googlePlaceId } = route.params;
 
-    const { isAuthenticated, user } = useAuth();
+    const { isAuthenticated } = useAuth();
 
     const { isFavorite, toggleFavorite } = useFavorites();
 
@@ -67,11 +71,8 @@ export default function CafeDetailScreen({ route, navigation }: Props)
 
     const requestInProgress = useRef(false);
 
-    // Denuncias: reseña con la ventana de motivos abierta y las ya
-    // denunciadas en esta visita (para no ofrecer denunciarlas de nuevo).
-    const [reportingReviewId, setReportingReviewId] = useState<number | null>(null);
-    const [isReporting, setIsReporting] = useState(false);
-    const [reportedReviewIds, setReportedReviewIds] = useState<number[]>([]);
+    // Denunciar reseñas (compartido con "Todas las reseñas").
+    const { canReport, isReported, startReport, reportModal } = useReviewReport();
 
     // Reportar un problema con la cafetería.
     const [isCafeReportOpen, setIsCafeReportOpen] = useState(false);
@@ -143,81 +144,6 @@ export default function CafeDetailScreen({ route, navigation }: Props)
         finally
         {
             setIsReportingCafe(false);
-        }
-    };
-
-    const startReport = (reviewId: number) =>
-    {
-        if (!isAuthenticated)
-        {
-            Alert.alert(
-                'Iniciá sesión',
-                'Para denunciar una reseña tenés que iniciar sesión.',
-                [
-                    { text: 'Cancelar', style: 'cancel' },
-                    {
-                        text: 'Iniciar sesión',
-                        onPress: () => navigation.navigate('Login', { returnTo: 'previous' }),
-                    },
-                ]
-            );
-            return;
-        }
-
-        setReportingReviewId(reviewId);
-    };
-
-    const sendReport = async (reason: ReportReason) =>
-    {
-        if (reportingReviewId === null)
-        {
-            return;
-        }
-
-        const reviewId = reportingReviewId;
-        setIsReporting(true);
-
-        try
-        {
-            await reportReview(reviewId, reason);
-
-            setReportedReviewIds((ids) => [...ids, reviewId]);
-            setReportingReviewId(null);
-            Alert.alert('Gracias por avisar', 'Vamos a revisar esta reseña.');
-        }
-        catch (reportError)
-        {
-            setReportingReviewId(null);
-
-            // Con la sesión vencida, AuthContext ya cierra la sesión.
-            if (isInvalidSessionError(reportError))
-            {
-                return;
-            }
-
-            console.error('Error al denunciar la reseña:', reportError);
-
-            if (
-                isApiError(reportError) &&
-                reportError.status === 429 &&
-                reportError.retryAfterSeconds !== null
-            )
-            {
-                Alert.alert(
-                    'Demasiadas denuncias',
-                    `Podés volver a intentar en ${formatWaitTime(reportError.retryAfterSeconds)}.`
-                );
-                return;
-            }
-
-            Alert.alert(
-                'No se pudo enviar la denuncia',
-                getErrorMessage(reportError, 'Intentá nuevamente en un rato.')
-            );
-        }
-        finally
-        {
-            setIsReporting(false);
         }
     };
 
@@ -463,11 +389,11 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                         onPress={handleFavoritePress}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.favoriteIcon}>
-                            {isFavorite(cafe.googlePlaceId)
-                                ? '♥'
-                                : '♡'}
-                        </Text>
+                        <MaterialCommunityIcons
+                            name={isFavorite(cafe.googlePlaceId) ? 'heart' : 'heart-outline'}
+                            size={28}
+                            color="#6B3A22"
+                        />
                     </TouchableOpacity>
                 </View>
                 {cafe.photos.length > 0 && (
@@ -721,105 +647,34 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                         Reseñas de BusCafé
                     </Text>
                     {cafe.buscafeReviews.length > 0 ? (
-                        cafe.buscafeReviews.map((review) => (
-                            <View
-                                key={review.id}
-                                style={styles.reviewCard}
-                            >
-                                <View style={styles.reviewHeader}>
-                                    <Text style={styles.reviewUser}>
-                                        {review.user?.name ?? 'Usuario eliminado'}
-                                    </Text>
-                                    <Text style={styles.reviewRating}>
-                                        ★ {review.rating}
-                                    </Text>
-                                </View>
-                                <Text style={styles.reviewComment}>
-                                    {review.comment}
-                                </Text>
-                                <View style={styles.reviewDetails}>
-                                    {review.coffeeRating !== null && (
-                                        <Text style={styles.reviewDetail}>
-                                            ☕ Café: {'★'.repeat(review.coffeeRating)}
-                                        </Text>
-                                    )}
-                                    {review.foodRating !== null && (
-                                        <Text style={styles.reviewDetail}>
-                                            🍰 Comida: {'★'.repeat(review.foodRating)}
-                                        </Text>
-                                    )}
-                                    {review.serviceRating !== null && (
-                                        <Text style={styles.reviewDetail}>
-                                            🤝 Servicio: {'★'.repeat(review.serviceRating)}
-                                        </Text>
-                                    )}
-                                    {review.comfortRating !== null && (
-                                        <Text style={styles.reviewDetail}>
-                                            🪑 Comodidad: {'★'.repeat(review.comfortRating)}
-                                        </Text>
-                                    )}
-                                    {review.quietRating !== null && (
-                                        <Text style={styles.reviewDetail}>
-                                            🔇 Tranquilidad: {'★'.repeat(review.quietRating)}
-                                        </Text>
-                                    )}
-                                    {(
-                                        review.goodForWork === true ||
-                                        review.goodForStudy === true ||
-                                        review.goodForDate === true
-                                    ) && (
-                                        <View style={styles.reviewRecommendations}>
-                                            <Text style={styles.reviewRecommendationsTitle}>
-                                                Ideal para
-                                            </Text>
-                                            <View style={styles.reviewRecommendationTags}>
-                                                {review.goodForWork === true && (
-                                                    <Text style={styles.reviewRecommendationTag}>
-                                                        💻 Trabajar
-                                                    </Text>
-                                                )}
-                                                {review.goodForStudy === true && (
-                                                    <Text style={styles.reviewRecommendationTag}>
-                                                        📚 Estudiar
-                                                    </Text>
-                                                )}
-                                                {review.goodForDate === true && (
-                                                    <Text style={styles.reviewRecommendationTag}>
-                                                        ❤️ Cita
-                                                    </Text>
-                                                )}
-                                            </View>
-                                        </View>
-                                    )}
-                                </View>
-                                <View style={styles.reviewFooter}>
-                                    <Text style={styles.reviewDate}>
-                                        {new Date(
-                                            review.createdAt
-                                        ).toLocaleDateString('es-AR')}
-                                        {review.editedAt ? ' · editada' : ''}
-                                    </Text>
+                        <>
+                            {/* Las más recientes; el resto, en "Todas las reseñas". */}
+                            {cafe.buscafeReviews.slice(0, REVIEWS_IN_DETAIL).map((review) => (
+                                <ReviewCard
+                                    key={review.id}
+                                    review={review}
+                                    canReport={canReport(review)}
+                                    reported={isReported(review.id)}
+                                    onReport={() => startReport(review.id)}
+                                />
+                            ))}
 
-                                    {/* Las propias no se pueden denunciar. */}
-                                    {(review.user === null || review.user.id !== user?.id) && (
-                                        reportedReviewIds.includes(review.id) ? (
-                                            <Text style={styles.reportedText}>Denunciada</Text>
-                                        ) : (
-                                            <TouchableOpacity
-                                                style={styles.reportButton}
-                                                onPress={() => startReport(review.id)}
-                                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                                                accessibilityRole="button"
-                                                accessibilityLabel={`Denunciar la reseña de ${review.user?.name ?? 'un usuario eliminado'}`}
-                                            >
-                                                <Ionicons name="flag-outline" size={13} color="#9A8578" />
-                                                <Text style={styles.reportText}>Denunciar</Text>
-                                            </TouchableOpacity>
-                                        )
-                                    )}
-                                </View>
-                            </View>
-                        ))
+                            {cafe.buscafeReviews.length > REVIEWS_IN_DETAIL && (
+                                <TouchableOpacity
+                                    style={styles.allReviewsButton}
+                                    onPress={() =>
+                                        navigation.navigate('CafeReviews', {
+                                            cafeName: cafe.name,
+                                            reviews: cafe.buscafeReviews,
+                                        })
+                                    }
+                                >
+                                    <Text style={styles.allReviewsButtonText}>
+                                        Ver las {cafe.buscafeReviews.length} reseñas
+                                    </Text>
+                                </TouchableOpacity>
+                            )}
+                        </>
                     ) : (
                         <Text style={styles.emptyReviews}>
                             Todavía no hay reseñas en BusCafé.
@@ -915,7 +770,7 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                     }
                     accessibilityRole="button"
                 >
-                    <Ionicons name="flag-outline" size={16} color="#6B3A22" />
+                    <Ionicons name="flag-outline" size={16} color="#FFFFFF" />
                     <Text style={styles.reportCafeLinkText}>
                         Reportar un problema con esta cafetería
                     </Text>
@@ -948,9 +803,7 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                         style={styles.photoModalClose}
                         onPress={() => setSelectedPhotoIndex(null)}
                     >
-                        <Text style={styles.photoModalCloseText}>
-                            ✕
-                        </Text>
+                        <MaterialCommunityIcons name="close" size={30} color="#FFFFFF" />
                     </TouchableOpacity>
                     {selectedPhotoIndex !== null &&
                         cafe.photos[selectedPhotoIndex] && (
@@ -996,9 +849,7 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                                     )
                                 }
                             >
-                                <Text style={styles.photoModalArrowText}>
-                                    ❮
-                                </Text>
+                                <MaterialCommunityIcons name="chevron-left" size={36} color="#FFFFFF" />
                             </TouchableOpacity>
                         )}
                     {selectedPhotoIndex !== null &&
@@ -1011,9 +862,7 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                                     )
                                 }
                             >
-                                <Text style={styles.photoModalArrowText}>
-                                    ❯
-                                </Text>
+                                <MaterialCommunityIcons name="chevron-right" size={36} color="#FFFFFF" />
                             </TouchableOpacity>
                         )}
                 </View>
@@ -1026,12 +875,7 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                 onClose={() => setIsCafeReportOpen(false)}
             />
 
-            <ReportReviewModal
-                visible={reportingReviewId !== null}
-                isSubmitting={isReporting}
-                onSelect={(reason) => void sendReport(reason)}
-                onClose={() => setReportingReviewId(null)}
-            />
+            {reportModal}
         </SafeAreaView>
     );
 }
@@ -1169,39 +1013,10 @@ const styles = StyleSheet.create({
         color: '#6B3A22',
     },
 
-    reviewCard: {
-        marginBottom: 12,
-        padding: 14,
-        backgroundColor: '#FFFFFF',
-        borderRadius: 14,
-        borderWidth: 1,
-        borderColor: '#E8D9C7',
-    },
 
-    reviewHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-    },
 
-    reviewUser: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: '#4A2416',
-    },
 
-    reviewRating: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: '#6B3A22',
-    },
 
-    reviewComment: {
-        marginTop: 8,
-        fontSize: 14,
-        lineHeight: 20,
-        color: '#7A6254',
-    },
 
     // Botón secundario (con borde) debajo de "Cómo llegar".
     reportCafeLink: {
@@ -1211,45 +1026,35 @@ const styles = StyleSheet.create({
         gap: 8,
         marginTop: 12,
         paddingVertical: 12,
-        backgroundColor: '#FFFFFF',
-        borderWidth: 1,
-        borderColor: '#D9C3AE',
+        backgroundColor: '#6B3A22',
         borderRadius: 14,
     },
 
     reportCafeLinkText: {
         fontSize: 14,
         fontWeight: '600',
-        color: '#6B3A22',
+        color: '#FFFFFF',
     },
 
-    reviewFooter: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
+
+
+
+
+
+    // Mismos colores que "Cómo llegar". El margen de abajo, igual al de las
+    // tarjetas de reseña, lo separa de "Escribir una reseña".
+    allReviewsButton: {
         alignItems: 'center',
-        marginTop: 8,
+        marginBottom: 12,
+        paddingVertical: 12,
+        backgroundColor: '#6B3A22',
+        borderRadius: 14,
     },
 
-    reviewDate: {
-        fontSize: 12,
-        color: '#9A8578',
-    },
-
-    reportButton: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-    },
-
-    reportText: {
-        fontSize: 12,
-        color: '#9A8578',
-    },
-
-    reportedText: {
-        fontSize: 12,
-        fontStyle: 'italic',
-        color: '#B9A391',
+    allReviewsButtonText: {
+        fontSize: 15,
+        fontWeight: '700',
+        color: '#FFFFFF',
     },
 
     emptyReviews: {
@@ -1277,41 +1082,11 @@ const styles = StyleSheet.create({
         color: '#6B3A22',
     },
 
-    reviewDetails: {
-        marginTop: 10,
-        gap: 4,
-    },
 
-    reviewDetail: {
-        fontSize: 13,
-        color: '#6B3A22',
-    },
 
-    reviewRecommendations: {
-        marginTop: 10,
-    },
 
-    reviewRecommendationsTitle: {
-        marginBottom: 6,
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#7A6254',
-    },
 
-    reviewRecommendationTags: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 6,
-    },
 
-    reviewRecommendationTag: {
-        paddingHorizontal: 8,
-        paddingVertical: 5,
-        borderRadius: 10,
-        backgroundColor: '#F3E4C8',
-        fontSize: 12,
-        color: '#6B3A22',
-    },
 
     communityRating: {
         marginTop: 6,
@@ -1371,12 +1146,6 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
 
-    favoriteIcon: {
-        fontSize: 30,
-        lineHeight: 32,
-        color: '#6B3A22',
-    },
-
     cafePhoto: {
         width: 280,
         height: 190,
@@ -1433,12 +1202,6 @@ const styles = StyleSheet.create({
         right: 20,
         zIndex: 10,
         padding: 12,
-    },
-
-    photoModalCloseText: {
-        color: '#FFFFFF',
-        fontSize: 26,
-        fontWeight: 'bold',
     },
 
     photoModalNext: {
