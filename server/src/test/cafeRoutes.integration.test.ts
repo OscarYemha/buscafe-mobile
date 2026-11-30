@@ -40,6 +40,13 @@ vi.mock('../services/email.js', () => ({
 vi.mock('../services/googlePlaces.js', async (importOriginal) => ({
     ...(await importOriginal<typeof import('../services/googlePlaces.js')>()),
     ...google,
+    // Los tests devuelven una lista de lugares; si no dicen otra cosa, se
+    // buscó en el radio completo.
+    searchCafesNearby: async (...args: unknown[]) =>
+    {
+        const result = await google.searchCafesNearby(...args);
+        return Array.isArray(result) ? { places: result, radiusMeters: 1000 } : result;
+    },
 }));
 vi.mock('../services/cafeStats.js', () => stats);
 
@@ -273,6 +280,16 @@ describe('GET /cafes/nearby', () =>
             hasVeganOption: false,
             hasGlutenFreeOption: false,
         });
+    });
+
+    it('dice hasta dónde buscó en el encabezado X-Search-Radius-Meters', async () =>
+    {
+        google.searchCafesNearby.mockResolvedValue({ places: [place('uno', OBELISCO)], radiusMeters: 291.6 });
+
+        const res = await get('/cafes/nearby?latitude=-34.6&longitude=-58.38');
+
+        expect(res.headers['x-search-radius-meters']).toBe('292');
+        expect(res.body).toHaveLength(1);
     });
 
     it('500 si falla Google', async () =>

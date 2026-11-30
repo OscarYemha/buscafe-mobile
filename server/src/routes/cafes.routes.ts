@@ -102,11 +102,15 @@ router.get('/nearby', async (req, res) => {
             });
         }
 
-        const googlePlaces =
+        const { places: googlePlaces, radiusMeters } =
             await searchCafesNearby(
                 latitude,
                 longitude
             );
+
+        // Hasta dónde se buscó (menos de 1 km en zonas muy densas). Va en un
+        // encabezado para no cambiar el cuerpo: la app vieja sigue andando.
+        res.set('X-Search-Radius-Meters', String(Math.round(radiusMeters)));
 
         const mappedCafes =
             googlePlaces
