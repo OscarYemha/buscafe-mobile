@@ -9,8 +9,13 @@ vi.mock('../lib/prisma.js', async () => ({
 import {
     getPlaceDetails,
     GooglePlaceNotFoundError,
+    NEARBY_MAX_RESULTS,
+    ringCircles,
+    searchCafesNearby,
     shouldShowPlace,
 } from './googlePlaces.js';
+import { clearPlaceOverridesCache } from './placeOverrides.js';
+import { calculateDistanceKm } from '../utils/distance.js';
 import type { GooglePlace } from '../types/googlePlaces.js';
 
 const googleError = (code: number, status: string, message: string, reason?: string) =>
@@ -162,5 +167,125 @@ describe('shouldShowPlace con lugares escondidos o habilitados a mano', () =>
         const closed = { ...base, businessStatus: 'CLOSED_PERMANENTLY' } as GooglePlace;
 
         expect(shouldShowPlace(closed, overrides([], ['ChIJ_lugar']))).toBe(false);
+    });
+});
+
+describe('searchCafesNearby: búsqueda adaptativa', () =>
+{
+    const CENTER = { latitude: -34.6037, longitude: -58.3816 };
+
+    /** Un café a `meters` del centro hacia el este (válido para shouldShowPlace). */
+    const cafeAt = (id: string, metersEast: number): GooglePlace => ({
+        id,
+        displayName: { text: id },
+        formattedAddress: 'Calle 1',
+        location: {
+            latitude: CENTER.latitude,
+            longitude: CENTER.longitude + metersEast / (111_320 * Math.cos(CENTER.latitude * Math.PI / 180)),
+        },
+        types: ['cafe', 'food', 'point_of_interest'],
+        primaryType: 'cafe',
+        userRatingCount: 10,
+        businessStatus: 'OPERATIONAL',
+    } as GooglePlace);
+
+    /** Responde a cada llamada con lo que devuelva `placesFor` según el radio pedido. */
+    const mockGoogle = (placesFor: (radius: number, call: number) => GooglePlace[]) =>
+    {
+        let call = 0;
+        const fetchMock = vi.fn(async (_url: string, init: { body: string }) =>
+        {
+            const body = JSON.parse(init.body);
+            const places = placesFor(body.locationRestriction.circle.radius, call++);
+            return new Response(JSON.stringify({ places }), { status: 200 });
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        return fetchMock;
+    };
+
+    beforeEach(() =>
+    {
+        process.env.GOOGLE_PLACES_API_KEY = 'test-key';
+        clearPlaceOverridesCache();
+    });
+
+    afterEach(() =>
+    {
+        vi.unstubAllGlobals();
+    });
+
+    it('el centro y los 6 círculos de alrededor cubren todo el círculo de 1 km, sin huecos', () =>
+    {
+        const radius = 1000;
+        const circles = [{ center: CENTER, radius: radius / 2 }, ...ringCircles(CENTER, radius)];
+        const metersPerDegreeLongitude = 111_320 * Math.cos(CENTER.latitude * Math.PI / 180);
+
+        // Recorre el círculo cada 20 m y verifica que cada punto quede en alguno.
+        for (let x = -radius; x <= radius; x += 20)
+        {
+            for (let y = -radius; y <= radius; y += 20)
+            {
+                if (Math.hypot(x, y) > radius) continue;
+
+                const point = {
+                    latitude: CENTER.latitude + y / 111_320,
+                    longitude: CENTER.longitude + x / metersPerDegreeLongitude,
+                };
+                const covered = circles.some((circle) =>
+                    calculateDistanceKm(point.latitude, point.longitude, circle.center.latitude, circle.center.longitude) * 1000
+                        <= circle.radius + 2
+                );
+
+                expect(covered, `punto sin cubrir a (${x}, ${y}) m`).toBe(true);
+            }
+        }
+    });
+
+    it('zona con pocos cafés: una sola llamada a Google', async () =>
+    {
+        const fetchMock = mockGoogle(() => [cafeAt('a', 100), cafeAt('b', 400), cafeAt('c', 900)]);
+
+        const places = await searchCafesNearby(CENTER.latitude, CENTER.longitude);
+
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(places.map((place) => place.id).sort()).toEqual(['a', 'b', 'c']);
+    });
+
+    it('zona densa: suma los 6 círculos de alrededor (el del centro ya vino en la primera)', async () =>
+    {
+        // Los 20 de la primera llegan hasta 800 m: el círculo del centro (500 m) está cubierto.
+        const fetchMock = mockGoogle((radius, call) =>
+            radius === 1000
+                ? Array.from({ length: NEARBY_MAX_RESULTS }, (_, i) => cafeAt(`p${i}`, 40 * (i + 1)))
+                : [cafeAt(`extra${call}`, 700)]
+        );
+
+        const places = await searchCafesNearby(CENTER.latitude, CENTER.longitude);
+
+        expect(fetchMock).toHaveBeenCalledTimes(1 + 6);
+        expect(places).toHaveLength(NEARBY_MAX_RESULTS + 6);
+    });
+
+    it('zona muy densa en el centro: también pide el círculo del centro', async () =>
+    {
+        // Los 20 de la primera están a menos de 500 m: puede haber más en el centro.
+        const fetchMock = mockGoogle((radius) =>
+            radius === 1000
+                ? Array.from({ length: NEARBY_MAX_RESULTS }, (_, i) => cafeAt(`p${i}`, 10 * (i + 1)))
+                : []
+        );
+
+        await searchCafesNearby(CENTER.latitude, CENTER.longitude);
+
+        expect(fetchMock).toHaveBeenCalledTimes(1 + 1 + 6);
+    });
+
+    it('descarta repetidos y los que quedan a más de 1 km', async () =>
+    {
+        mockGoogle(() => [cafeAt('cerca', 200), cafeAt('cerca', 200), cafeAt('lejos', 1500)]);
+
+        const places = await searchCafesNearby(CENTER.latitude, CENTER.longitude);
+
+        expect(places.map((place) => place.id)).toEqual(['cerca']);
     });
 });

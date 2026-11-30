@@ -1,3 +1,5 @@
+import { CafeIntent } from './CafeIntent';
+
 export type CafeSummary = {
     googlePlaceId: string;
     name: string;
@@ -30,6 +32,9 @@ export type CafeSummary = {
     isOpen: boolean | null;
     allowsDogs: boolean | null;
     servesVegetarianFood: boolean | null;
+
+    /** Para qué sirve (lo decide el server); con esto la app filtra por categoría sin volver a buscar. */
+    intents?: CafeIntent[];
 
     // Etiquetas de comida que decide el server (opcionales: el server viejo no las manda).
     hasVegetarianOption?: boolean;

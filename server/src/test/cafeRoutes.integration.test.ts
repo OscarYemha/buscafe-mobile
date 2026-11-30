@@ -15,7 +15,17 @@ const google = vi.hoisted(() =>
     };
 });
 
-const stats = vi.hoisted(() => ({ getCafeStats: vi.fn() }));
+const stats = vi.hoisted(() =>
+{
+    const getCafeStats = vi.fn();
+
+    return {
+        getCafeStats,
+        // Las listas piden todas juntas: se apoya en el mock de getCafeStats.
+        getCafeStatsForMany: async (ids: string[]) =>
+            new Map(await Promise.all(ids.map(async (id) => [id, await getCafeStats(id)] as const))),
+    };
+});
 
 vi.mock('dotenv/config', () => ({}));
 vi.mock('../lib/prisma.js', async () => ({
@@ -214,6 +224,22 @@ describe('GET /cafes/nearby', () =>
 
         expect(res.body.map((cafe: { googlePlaceId: string }) => cafe.googlePlaceId)).toEqual(['sin-tacc']);
         expect(res.body[0].glutenFreeOptions).toEqual({ yesCount: 3, responsesCount: 3 });
+    });
+
+    it('devuelve para qué sirve cada café (intents), para filtrar sin volver a buscar', async () =>
+    {
+        google.searchCafesNearby.mockResolvedValue([
+            place('perros-veggie', OBELISCO, { allowsDogs: true, servesVegetarianFood: true }),
+            place('nada', OBELISCO),
+        ]);
+        stats.getCafeStats.mockResolvedValue(emptyStats);
+
+        const res = await get('/cafes/nearby?latitude=-34.6&longitude=-58.38');
+        const byId = Object.fromEntries(
+            res.body.map((cafe: { googlePlaceId: string; intents: string[] }) => [cafe.googlePlaceId, cafe.intents])
+        );
+
+        expect(byId).toEqual({ 'perros-veggie': ['pet-friendly', 'veggie'], nada: [] });
     });
 
     it('devuelve las etiquetas de comida de cada café', async () =>

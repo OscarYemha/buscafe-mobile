@@ -1,6 +1,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+    cafeIntents,
     communitySaysYes,
     filterCafesByRecommendation,
     filterCafesByRating,
@@ -209,5 +210,28 @@ describe('opciones de comida', () => {
             hasVeganOption: false,
             hasGlutenFreeOption: true,
         });
+    });
+});
+
+describe('cafeIntents', () => {
+    it('lista las categorías que cumple, con las mismas reglas que los filtros', () => {
+        const cafe = createCafe({
+            goodForWorkPercentage: 80,
+            goodForWorkResponsesCount: 5,
+            goodForStudyPercentage: 90,
+            goodForStudyResponsesCount: 2,
+            coffeeRating: 4.5,
+            coffeeRatingsCount: 6,
+            allowsDogs: true,
+            servesVegetarianFood: true,
+            glutenFreeOptions: { yesCount: 2, responsesCount: 2 },
+        });
+
+        // study no: pocas respuestas.
+        expect(cafeIntents(cafe)).toEqual(['work', 'coffee', 'pet-friendly', 'veggie', 'gluten-free']);
+    });
+
+    it('un café sin datos no cumple ninguna', () => {
+        expect(cafeIntents(createCafe())).toEqual([]);
     });
 });

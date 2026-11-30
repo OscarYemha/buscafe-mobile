@@ -23,6 +23,7 @@ import { CafeSortOption, sortCafes } from '../utils/sortCafes';
 import { Ionicons } from '@expo/vector-icons';
 import { useStableSearchLocation } from '../context/SearchAreaContext';
 import { useNearbyCafes } from '../context/NearbyCafesContext';
+import { reuseNearbyCafes } from '../utils/reuseNearbyCafes';
 import { calculateDistanceKm } from '../utils/distance';
 
 
@@ -38,7 +39,7 @@ export default function ResultsScreen({ route, navigation }: Props)
     } = route.params;
 
     const searchLocation = useStableSearchLocation();
-    const { userLocation } = useNearbyCafes();
+    const { userLocation, cafes: loadedNearbyCafes } = useNearbyCafes();
 
     // "Ver todos" de Home manda coordenadas fijas (GPS); las categorías
     // usan la zona activa (cerca de mí o la zona elegida).
@@ -59,6 +60,12 @@ export default function ResultsScreen({ route, navigation }: Props)
 
     const scrollViewRef = useRef<ScrollView>(null);
     const requestIdRef = useRef(0);
+
+    // Los cafés ya cargados de "Cerca de vos", leídos con ref: que se
+    // actualicen (por ejemplo, al moverse el GPS) no tiene que recargar
+    // esta pantalla ni volver a consultar a Google.
+    const loadedNearbyRef = useRef({ cafes: loadedNearbyCafes, location: userLocation });
+    loadedNearbyRef.current = { cafes: loadedNearbyCafes, location: userLocation };
     const refreshingRef = useRef(false);
     const requestInProgressRef = useRef(false);
 
@@ -91,6 +98,26 @@ export default function ResultsScreen({ route, navigation }: Props)
             setCafes([]);
             setLoading(false);
             return;
+        }
+
+        // Mismo lugar que "Cerca de vos": se filtra lo que ya está cargado,
+        // sin volver a consultar a Google. El pull-to-refresh sí busca.
+        if (!isRefreshing)
+        {
+            const reused = reuseNearbyCafes(
+                loadedNearbyRef.current,
+                { latitude, longitude },
+                intent
+            );
+
+            if (reused)
+            {
+                ++requestIdRef.current;
+                setCafes(reused);
+                setError(null);
+                setLoading(false);
+                return;
+            }
         }
 
         const requestId = ++requestIdRef.current;

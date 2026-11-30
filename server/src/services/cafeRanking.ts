@@ -268,3 +268,37 @@ export function filterGlutenFreeCafes<T extends RankableCafe>(cafes: T[]): T[]
         .filter((cafe) => foodOptionFlags(cafe).hasGlutenFreeOption)
         .sort(byDistance);
 }
+
+export type CafeIntent =
+    | 'work'
+    | 'study'
+    | 'date'
+    | 'coffee'
+    | 'food'
+    | 'pet-friendly'
+    | 'veggie'
+    | 'gluten-free';
+
+/*
+ * Para qué sirve cada café, con las mismas reglas que los filtros de
+ * arriba (los reusa, así no se pueden desincronizar). La app lo usa para
+ * filtrar por categoría los cafés que ya tiene, sin volver a consultar a
+ * Google.
+ */
+export function cafeIntents<T extends RankableCafe>(cafe: T): CafeIntent[]
+{
+    const one = [cafe];
+
+    const checks: [CafeIntent, boolean][] = [
+        ['work', filterCafesByRecommendation(one, 'work').length > 0],
+        ['study', filterCafesByRecommendation(one, 'study').length > 0],
+        ['date', filterCafesByRecommendation(one, 'date').length > 0],
+        ['coffee', filterCafesByRating(one, 'coffee').length > 0],
+        ['food', filterCafesByRating(one, 'food').length > 0],
+        ['pet-friendly', filterPetFriendlyCafes(one).length > 0],
+        ['veggie', filterVeggieCafes(one).length > 0],
+        ['gluten-free', filterGlutenFreeCafes(one).length > 0],
+    ];
+
+    return checks.filter(([, matches]) => matches).map(([intent]) => intent);
+}
