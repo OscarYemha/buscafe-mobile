@@ -770,7 +770,7 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                     }
                     accessibilityRole="button"
                 >
-                    <Ionicons name="flag-outline" size={16} color="#6B3A22" />
+                    <Ionicons name="flag-outline" size={16} color="#FFFFFF" />
                     <Text style={styles.reportCafeLinkText}>
                         Reportar un problema con esta cafetería
                     </Text>
@@ -1001,7 +1001,7 @@ const styles = StyleSheet.create({
     },
 
     contactButton: {
-        backgroundColor: '#F3E4C8',
+        backgroundColor: '#6B3A22',
         borderRadius: 12,
         paddingHorizontal: 12,
         paddingVertical: 9,
@@ -1010,7 +1010,7 @@ const styles = StyleSheet.create({
     contactButtonText: {
         fontSize: 14,
         fontWeight: '600',
-        color: '#6B3A22',
+        color: '#FFFFFF',
     },
 
 
@@ -1026,16 +1026,14 @@ const styles = StyleSheet.create({
         gap: 8,
         marginTop: 12,
         paddingVertical: 12,
-        backgroundColor: '#FFFFFF',
-        borderWidth: 1,
-        borderColor: '#D9C3AE',
+        backgroundColor: '#6B3A22',
         borderRadius: 14,
     },
 
     reportCafeLinkText: {
         fontSize: 14,
         fontWeight: '600',
-        color: '#6B3A22',
+        color: '#FFFFFF',
     },
 
 
@@ -1043,19 +1041,20 @@ const styles = StyleSheet.create({
 
 
 
+    // Mismo margen de abajo que las tarjetas de reseña: separa del botón
+    // "Escribir una reseña".
     allReviewsButton: {
         alignItems: 'center',
+        marginBottom: 12,
         paddingVertical: 12,
-        backgroundColor: '#FFFFFF',
-        borderWidth: 1.5,
-        borderColor: '#6B3A22',
+        backgroundColor: '#6B3A22',
         borderRadius: 14,
     },
 
     allReviewsButtonText: {
         fontSize: 15,
         fontWeight: '700',
-        color: '#6B3A22',
+        color: '#FFFFFF',
     },
 
     emptyReviews: {
@@ -1074,13 +1073,13 @@ const styles = StyleSheet.create({
         paddingHorizontal: 12,
         paddingVertical: 8,
         borderRadius: 12,
-        backgroundColor: '#F3E4C8',
+        backgroundColor: '#6B3A22',
     },
 
     addReviewButtonText: {
         fontSize: 14,
         fontWeight: '600',
-        color: '#6B3A22',
+        color: '#FFFFFF',
     },
 
 
