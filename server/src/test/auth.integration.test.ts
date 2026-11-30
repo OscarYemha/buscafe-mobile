@@ -508,6 +508,36 @@ describe('tokenVersion: invalidación de sesiones', () =>
         expect((await getMe(res.body.token)).status).toBe(200);
     });
 
+    it('GET /users/me renueva la sesión: un token nuevo de 30 días, con la tokenVersion actual', async () =>
+    {
+        const user = await createUser();
+        userRow(user.id).tokenVersion = 2;
+        const login = await post('/users/login', { email: user.email, password: user.password });
+
+        const res = await getMe(login.body.token);
+
+        expect(res.status).toBe(200);
+        // El cuerpo no cambia (la app vieja sigue andando) ni expone la versión.
+        expect(res.body).toEqual({ id: user.id, name: 'Usuario de prueba', email: user.email, avatarUrl: null });
+
+        const renewed = res.headers['x-auth-token'];
+        const payload = jwt.verify(renewed, TEST_JWT_SECRET) as jwt.JwtPayload;
+        expect(payload).toMatchObject({ userId: user.id, tokenVersion: 2 });
+        expect(payload.exp! - payload.iat!).toBe(30 * 24 * 60 * 60);
+        expect((await getMe(renewed)).status).toBe(200);
+    });
+
+    it('una sesión cerrada no se renueva', async () =>
+    {
+        const user = await createUser();
+        userRow(user.id).tokenVersion = 1;
+
+        const res = await getMe(user.token);
+
+        expect(res.status).toBe(401);
+        expect(res.headers['x-auth-token']).toBeUndefined();
+    });
+
     it('acepta tokens viejos sin tokenVersion mientras la versión sea 0', async () =>
     {
         const user = await createUser();
