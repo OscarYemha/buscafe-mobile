@@ -770,7 +770,7 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                     }
                     accessibilityRole="button"
                 >
-                    <Ionicons name="flag-outline" size={16} color="#6B3A22" />
+                    <Ionicons name="flag-outline" size={16} color="#FFFFFF" />
                     <Text style={styles.reportCafeLinkText}>
                         Reportar un problema con esta cafetería
                     </Text>
@@ -1026,16 +1026,14 @@ const styles = StyleSheet.create({
         gap: 8,
         marginTop: 12,
         paddingVertical: 12,
-        backgroundColor: '#FFFFFF',
-        borderWidth: 1,
-        borderColor: '#D9C3AE',
+        backgroundColor: '#6B3A22',
         borderRadius: 14,
     },
 
     reportCafeLinkText: {
         fontSize: 14,
         fontWeight: '600',
-        color: '#6B3A22',
+        color: '#FFFFFF',
     },
 
 
