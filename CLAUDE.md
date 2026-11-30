@@ -19,6 +19,14 @@ bajarlo con `expo install --fix`.
   Lo mismo corre en GitHub Actions en cada PR (.github/workflows/ci.yml):
   no mergear con la cruz roja. Los tests no pueden depender de server/.env
   (el CI no lo tiene): mockear prisma, supabase y email como los demás.
+- Tests contra Postgres real: `*.db.test.ts` en server/src/test/db/, con
+  `npm run test:db`. Necesitan TEST_DATABASE_URL apuntando a una base local
+  con "test" en el nombre (vacían las tablas; guard.ts se niega a otra).
+  En local: `TEST_DATABASE_URL=postgresql://buscafe_user:...@localhost:5432/buscafe_test`
+  (la base ya existe; después de cada migración nueva, aplicarla también
+  ahí con DIRECT_URL apuntando a buscafe_test). En el CI corren solos,
+  junto con las migraciones desde cero y el chequeo de que schema y
+  migraciones coinciden. Cada consulta nueva o delicada: un test acá.
 
 ## Base de datos: reglas estrictas
 - server/.env apunta a Postgres LOCAL (localhost:5432). Las URLs de
