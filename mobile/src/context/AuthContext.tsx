@@ -146,13 +146,23 @@ export function AuthProvider({children, }: {children: ReactNode})
                     return;
                 }
 
-                const currentUser =
+                const { user: currentUser, renewedToken } =
                     await getCurrentUser(token);
 
                 setUser(currentUser);
 
                 try
                 {
+                    // Sesión renovada: 30 días más desde hoy. Solo si
+                    // sigue guardada la misma (no pisar una más nueva).
+                    if (
+                        renewedToken &&
+                        await SecureStore.getItemAsync(TOKEN_KEY) === token
+                    )
+                    {
+                        await SecureStore.setItemAsync(TOKEN_KEY, renewedToken);
+                    }
+
                     await SecureStore.setItemAsync(
                         USER_KEY,
                         JSON.stringify(currentUser)
