@@ -283,6 +283,83 @@ describe('POST /reviews: Wi-Fi y enchufes', () =>
     });
 });
 
+describe('POST /reviews: varias reseñas del mismo café', () =>
+{
+    const HOUR = 60 * 60 * 1000;
+
+    const seedOwnReview = (userId: number, cafeId: unknown, hoursAgo: number) =>
+        db.reviews.insert({
+            userId,
+            cafeId,
+            rating: 4,
+            comment: 'Anterior',
+            createdAt: new Date(Date.now() - hoursAgo * HOUR),
+        });
+
+    it('409 si ya reseñó ese café hace menos de 24 h, sin consultar a Google', async () =>
+    {
+        const user = await createUser();
+        const cafe = seedExistingCafe();
+        seedOwnReview(user.id, cafe.id, 3);
+
+        const res = await post('/reviews', user.token, reviewBody(EXISTING_PLACE_ID));
+
+        expect(res.status).toBe(409);
+        expect(res.body.error).toMatch(/últimas 24 horas.*a partir del \d{2}\/\d{2}\/\d{4}/);
+        expect(google.getPlaceDetails).not.toHaveBeenCalled();
+        expect(db.reviews.rows).toHaveLength(1);
+    });
+
+    it('pasadas las 24 h puede escribir otra, y las dos quedan', async () =>
+    {
+        const user = await createUser();
+        const cafe = seedExistingCafe();
+        seedOwnReview(user.id, cafe.id, 25);
+
+        const res = await post('/reviews', user.token, reviewBody(EXISTING_PLACE_ID));
+
+        expect(res.status).toBe(201);
+        expect(db.reviews.rows).toHaveLength(2);
+    });
+
+    it('el límite es por café: puede reseñar otro café enseguida', async () =>
+    {
+        const user = await createUser();
+        seedExistingCafe();
+        const other = db.cafes.insert({
+            googlePlaceId: 'ChIJ_otro',
+            name: 'Otro',
+            address: 'x',
+            latitude: 0,
+            longitude: 0,
+        });
+        seedOwnReview(user.id, other.id, 1);
+
+        expect((await post('/reviews', user.token, reviewBody(EXISTING_PLACE_ID))).status).toBe(201);
+    });
+
+    it('el límite es por persona: otra persona puede reseñar el mismo café', async () =>
+    {
+        const someone = await createUser();
+        const user = await createUser();
+        const cafe = seedExistingCafe();
+        seedOwnReview(someone.id, cafe.id, 1);
+
+        expect((await post('/reviews', user.token, reviewBody(EXISTING_PLACE_ID))).status).toBe(201);
+    });
+
+    it('un reintento de la misma reseña (misma clave) no se rechaza', async () =>
+    {
+        const user = await createUser();
+        seedExistingCafe();
+        const idempotencyKey = '5e9a3ff2-7d8a-4e1b-8c4d-4f5a6b7c8d9e';
+
+        expect((await post('/reviews', user.token, reviewBody(EXISTING_PLACE_ID, { idempotencyKey }))).status).toBe(201);
+        expect((await post('/reviews', user.token, reviewBody(EXISTING_PLACE_ID, { idempotencyKey }))).status).toBe(200);
+        expect(db.reviews.rows).toHaveLength(1);
+    });
+});
+
 describe('POST /reviews: opciones de comida', () =>
 {
     it('guarda las respuestas de vegetariana, vegana y sin TACC', async () =>
