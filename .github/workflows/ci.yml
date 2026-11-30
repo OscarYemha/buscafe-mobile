@@ -47,6 +47,56 @@ jobs:
 
       - run: npm run build
 
+  server-db:
+    name: Server (base real)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    # Postgres temporal, vacío, de la misma versión que Supabase. Se borra
+    # al terminar: nunca toca una base real.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: buscafe_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/buscafe_test
+      DIRECT_URL: postgresql://ci:ci@localhost:5432/buscafe_test
+      TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/buscafe_test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - run: npm ci
+
+      - run: npx prisma generate --config prisma7.config.ts
+
+      # Todas las migraciones, desde cero y en orden.
+      - name: Aplicar migraciones en una base vacía
+        run: npx prisma migrate deploy --config prisma7.config.ts
+
+      # Falla si schema.prisma tiene cambios sin su migración.
+      - name: Schema y migraciones coinciden
+        run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --config prisma7.config.ts --exit-code
+
+      - run: npm run test:db
+
   mobile:
     name: Mobile (tipos y tests)
     runs-on: ubuntu-latest
