@@ -226,6 +226,22 @@ describe('GET /cafes/nearby', () =>
         expect(res.body[0].glutenFreeOptions).toEqual({ yesCount: 3, responsesCount: 3 });
     });
 
+    it('devuelve para qué sirve cada café (intents), para filtrar sin volver a buscar', async () =>
+    {
+        google.searchCafesNearby.mockResolvedValue([
+            place('perros-veggie', OBELISCO, { allowsDogs: true, servesVegetarianFood: true }),
+            place('nada', OBELISCO),
+        ]);
+        stats.getCafeStats.mockResolvedValue(emptyStats);
+
+        const res = await get('/cafes/nearby?latitude=-34.6&longitude=-58.38');
+        const byId = Object.fromEntries(
+            res.body.map((cafe: { googlePlaceId: string; intents: string[] }) => [cafe.googlePlaceId, cafe.intents])
+        );
+
+        expect(byId).toEqual({ 'perros-veggie': ['pet-friendly', 'veggie'], nada: [] });
+    });
+
     it('devuelve las etiquetas de comida de cada café', async () =>
     {
         google.searchCafesNearby.mockResolvedValue([

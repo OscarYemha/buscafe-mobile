@@ -16,6 +16,7 @@ import {
     filterGlutenFreeCafes,
     filterPetFriendlyCafes,
     filterVeggieCafes,
+    cafeIntents,
     foodOptionFlags,
 } from '../services/cafeRanking.js';
 
@@ -27,11 +28,11 @@ const router = Router();
  * etiquetas de comida.
  */
 function communityStatsFor(
-    cafe: { googlePlaceId: string; servesVegetarianFood: boolean | null },
+    cafe: { googlePlaceId: string; servesVegetarianFood: boolean | null; allowsDogs: boolean | null },
     stats: CafeStats
 )
 {
-    return {
+    const community = {
         buscafeRating: stats.rating,
         buscafeReviewsCount: stats.reviewsCount,
 
@@ -63,6 +64,13 @@ function communityStatsFor(
             veganOptions: stats.veganOptions,
             glutenFreeOptions: stats.glutenFreeOptions,
         }),
+    };
+
+    return {
+        ...community,
+        // Para qué sirve (mismas reglas que los filtros por intención): la
+        // app filtra por categoría sin volver a buscar.
+        intents: cafeIntents({ ...cafe, ...community, distanceKm: null }),
     };
 }
 
