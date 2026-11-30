@@ -258,6 +258,39 @@ export function ringCircles(center: NearbySearchPoint, radiusMeters: number)
  */
 export const DENSE_RADIUS_FACTOR = 1.8;
 
+type SearchCircle = { center: NearbySearchPoint; radius: number };
+
+const distanceMeters = (a: NearbySearchPoint, b: NearbySearchPoint) =>
+    calculateDistanceKm(a.latitude, a.longitude, b.latitude, b.longitude) * 1000;
+
+/** Distancia del centro del círculo al último (el más lejano) de lo que devolvió Google. */
+function farthestResultMeters(circle: SearchCircle, places: GooglePlace[]): number
+{
+    const farthest = places[places.length - 1]?.location;
+    return farthest ? distanceMeters(circle.center, farthest) : 0;
+}
+
+/*
+ * Los círculos que faltan pedir para completar un círculo que se llenó
+ * (Google devolvió 20 de un círculo con más). Como vienen ordenados por
+ * distancia, lo que está a menos de `farthestMeters` del centro ya vino:
+ * si eso cubre la mitad del radio, el círculo chico del centro no hace
+ * falta. Se descartan los que quedan enteros fuera del área de búsqueda.
+ */
+function circlesToComplete(
+    circle: SearchCircle,
+    farthestMeters: number,
+    searchArea: SearchCircle
+): SearchCircle[]
+{
+    const centerCircle = { center: circle.center, radius: circle.radius / 2 };
+
+    return [
+        ...(farthestMeters >= circle.radius / 2 ? [] : [centerCircle]),
+        ...ringCircles(circle.center, circle.radius),
+    ].filter((sub) => distanceMeters(sub.center, searchArea.center) - sub.radius < searchArea.radius);
+}
+
 export type NearbySearchResult = {
     places: GooglePlace[];
     /** Hasta dónde se buscó: SEARCH_RADIUS_KM o menos en zonas muy densas. */
@@ -276,9 +309,12 @@ export type NearbySearchResult = {
  *    cubre con 7 círculos (ringCircles + el del centro), del tamaño justo
  *    para que casi nunca se llenen. El del centro casi siempre ya vino en
  *    la primera llamada.
+ * 3. Si la densidad es despareja, algún círculo chico del lado denso se
+ *    llena igual. Ese se completa una vez más de la misma forma (hasta 7
+ *    llamadas más cada uno). Un solo nivel, para que el costo tenga techo:
+ *    lo que se llene en ese nivel queda como está.
  *
- * Mejor completo hasta 300 m que con manchas hasta 1 km. Si la densidad es
- * muy despareja, algún círculo del lado denso todavía puede llenarse.
+ * Mejor completo hasta 300 m que con manchas hasta 1 km.
  */
 export async function searchCafesNearby(
     latitude: number,
@@ -294,24 +330,31 @@ export async function searchCafesNearby(
 
     if (first.length >= NEARBY_MAX_RESULTS)
     {
-        const farthest = first[first.length - 1]?.location;
-        const farthestMeters = farthest
-            ? calculateDistanceKm(latitude, longitude, farthest.latitude, farthest.longitude) * 1000
+        const farthestMeters = first[first.length - 1]?.location
+            ? farthestResultMeters({ center, radius: maxRadiusMeters }, first)
             : maxRadiusMeters;
 
         radiusMeters = Math.min(maxRadiusMeters, DENSE_RADIUS_FACTOR * farthestMeters);
 
-        // Como vienen ordenados por distancia, si el más lejano de los 20
-        // está a más de radio/2, todos los del círculo del centro ya vinieron.
-        const firstCoversCenter = farthestMeters >= radiusMeters / 2;
+        const searchArea = { center, radius: radiusMeters };
+        const circles = circlesToComplete(searchArea, farthestMeters, searchArea);
 
-        const circles = [
-            ...(firstCoversCenter ? [] : [{ center, radius: radiusMeters / 2 }]),
-            ...ringCircles(center, radiusMeters),
-        ];
+        const circleResults = await Promise.all(
+            circles.map((circle) => searchNearbyAtPoint(circle.center, circle.radius))
+        );
+        results.push(...circleResults);
+
+        // Segundo y último nivel: completar los círculos chicos que se llenaron.
+        const subCircles = circles.flatMap((circle, i) =>
+        {
+            const places = circleResults[i]!;
+            return places.length >= NEARBY_MAX_RESULTS
+                ? circlesToComplete(circle, farthestResultMeters(circle, places), searchArea)
+                : [];
+        });
 
         results.push(...await Promise.all(
-            circles.map((circle) => searchNearbyAtPoint(circle.center, circle.radius))
+            subCircles.map((circle) => searchNearbyAtPoint(circle.center, circle.radius))
         ));
     }
 
