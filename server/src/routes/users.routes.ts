@@ -2,7 +2,7 @@ import { RequestHandler, Router } from "express";
 import prisma from "../lib/prisma.js";
 import { Prisma } from "../generated/prisma/client.js";
 import bcrypt from 'bcrypt';
-import { signAuthToken } from '../lib/authToken.js';
+import { RENEWED_TOKEN_HEADER, signAuthToken } from '../lib/authToken.js';
 import {
     AuthenticatedRequest,
     requireAuth
@@ -134,6 +134,7 @@ router.get(
                         name: true,
                         email: true,
                         avatarUrl: true,
+                        tokenVersion: true,
                     },
                 });
 
@@ -144,7 +145,13 @@ router.get(
                 });
             }
 
-            return res.json(user);
+            const { tokenVersion, ...profile } = user;
+
+            // La app llama acá al abrirse: renovar la sesión (ver authToken.ts).
+            // Va en un encabezado para que el cuerpo siga igual.
+            res.set(RENEWED_TOKEN_HEADER, signAuthToken({ id: user.id, tokenVersion }));
+
+            return res.json(profile);
         }
         catch (error)
         {

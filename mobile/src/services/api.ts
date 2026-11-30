@@ -636,9 +636,16 @@ export async function resendVerificationEmail(
     }
 }
 
+export type CurrentUserResult = {
+    user: AuthUser;
+    /** Sesión renovada (30 días más) o null si el server no la mandó. */
+    renewedToken: string | null;
+};
+
+/** Se llama al abrir la app: trae el usuario y renueva la sesión. */
 export async function getCurrentUser(
     token: string
-): Promise<AuthUser> 
+): Promise<CurrentUserResult>
 {
     const response = await fetch(
         `${API_URL}/users/me`,
@@ -656,7 +663,10 @@ export async function getCurrentUser(
         throw new Error('No se pudo restaurar la sesión');
     }
 
-    return response.json();
+    return {
+        user: await response.json(),
+        renewedToken: response.headers.get('X-Auth-Token'),
+    };
 }
 
 export async function updateProfile(

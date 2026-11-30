@@ -2,6 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as FileSystem from 'expo-file-system/legacy';
 import {
     changePassword,
+    getCurrentUser,
     InvalidSessionError,
     isInvalidSessionError,
     removeFavorite,
@@ -132,5 +133,27 @@ describe('sin token guardado', () =>
 
         await expect(removeFavorite('ChIJ123')).rejects.toThrow('Tenés que iniciar sesión');
         expect(fetchMock).not.toHaveBeenCalled();
+    });
+});
+
+describe('al abrir la app (getCurrentUser)', () =>
+{
+    const user = { id: 1, name: 'Ana', email: 'ana@example.com', avatarUrl: null };
+
+    it('devuelve la sesión renovada que manda el server', async () =>
+    {
+        fetchMock.mockResolvedValue(new Response(JSON.stringify(user), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json', 'X-Auth-Token': 'token-nuevo' },
+        }));
+
+        await expect(getCurrentUser('token-guardado')).resolves.toEqual({ user, renewedToken: 'token-nuevo' });
+    });
+
+    it('con un server viejo (sin renovación) sigue andando', async () =>
+    {
+        fetchMock.mockResolvedValue(jsonResponse(200, user));
+
+        await expect(getCurrentUser('token-guardado')).resolves.toEqual({ user, renewedToken: null });
     });
 });
