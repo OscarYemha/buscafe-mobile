@@ -24,6 +24,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useStableSearchLocation } from '../context/SearchAreaContext';
 import { useNearbyCafes } from '../context/NearbyCafesContext';
 import { reuseNearbyCafes } from '../utils/reuseNearbyCafes';
+import { searchRadiusNotice } from '../utils/searchRadius';
 import { calculateDistanceKm } from '../utils/distance';
 
 
@@ -39,7 +40,11 @@ export default function ResultsScreen({ route, navigation }: Props)
     } = route.params;
 
     const searchLocation = useStableSearchLocation();
-    const { userLocation, cafes: loadedNearbyCafes } = useNearbyCafes();
+    const {
+        userLocation,
+        cafes: loadedNearbyCafes,
+        searchRadiusMeters: loadedRadiusMeters,
+    } = useNearbyCafes();
 
     // "Ver todos" de Home manda coordenadas fijas (GPS); las categorías
     // usan la zona activa (cerca de mí o la zona elegida).
@@ -64,8 +69,8 @@ export default function ResultsScreen({ route, navigation }: Props)
     // Los cafés ya cargados de "Cerca de vos", leídos con ref: que se
     // actualicen (por ejemplo, al moverse el GPS) no tiene que recargar
     // esta pantalla ni volver a consultar a Google.
-    const loadedNearbyRef = useRef({ cafes: loadedNearbyCafes, location: userLocation });
-    loadedNearbyRef.current = { cafes: loadedNearbyCafes, location: userLocation };
+    const loadedNearbyRef = useRef({ cafes: loadedNearbyCafes, location: userLocation, radiusMeters: loadedRadiusMeters });
+    loadedNearbyRef.current = { cafes: loadedNearbyCafes, location: userLocation, radiusMeters: loadedRadiusMeters };
     const refreshingRef = useRef(false);
     const requestInProgressRef = useRef(false);
 
@@ -73,6 +78,8 @@ export default function ResultsScreen({ route, navigation }: Props)
     const { isFavorite, toggleFavorite } = useFavorites();
 
     const [cafes, setCafes] = useState<CafeSummary[]>([]);
+    const [searchRadiusMeters, setSearchRadiusMeters] = useState<number | null>(null);
+    const radiusNotice = searchRadiusNotice(searchRadiusMeters);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -114,6 +121,7 @@ export default function ResultsScreen({ route, navigation }: Props)
             {
                 ++requestIdRef.current;
                 setCafes(reused);
+                setSearchRadiusMeters(loadedNearbyRef.current.radiusMeters);
                 setError(null);
                 setLoading(false);
                 return;
@@ -145,7 +153,7 @@ export default function ResultsScreen({ route, navigation }: Props)
 
         try
         {
-            const nearbyCafes = await getNearbyCafes(
+            const { cafes: nearbyCafes, radiusMeters } = await getNearbyCafes(
                 latitude,
                 longitude,
                 intent
@@ -157,6 +165,7 @@ export default function ResultsScreen({ route, navigation }: Props)
             }
 
             setCafes(nearbyCafes);
+            setSearchRadiusMeters(radiusMeters);
         }
         catch (error)
         {
@@ -285,6 +294,10 @@ export default function ResultsScreen({ route, navigation }: Props)
                     </TouchableOpacity>
                 )}
 
+                {/* En zonas muy densas se busca menos de 1 km: se aclara hasta dónde. */}
+                {radiusNotice && cafes.length > 0 && (
+                    <Text style={styles.radiusNotice}>{radiusNotice}</Text>
+                )}
             </View>
 
             <View style={styles.sortContainer}>
@@ -422,6 +435,12 @@ const styles = StyleSheet.create({
     subtitle: {
         marginTop: 8,
         fontSize: 16,
+        color: '#7A6254',
+    },
+
+    radiusNotice: {
+        marginTop: 8,
+        fontSize: 13,
         color: '#7A6254',
     },
 

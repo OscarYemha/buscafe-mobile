@@ -39,6 +39,7 @@ import {
     RootStackParamlist,
 } from '../navigation/AppNavigator';
 import { getOpenStatus } from '../utils/openStatus';
+import { mapDeltaForRadius } from '../utils/searchRadius';
 import FoodBadges, { foodBadgesFor } from '../components/FoodBadges';
 
 
@@ -105,7 +106,13 @@ export default function MapScreen(
         markWaitingForLocationSettings,
         locationServicesDisabled,
         enableLocationServices,
+        searchRadiusMeters,
     } = useNearbyCafes();
+
+    // Zoom de "mi ubicación": muestra el radio buscado (más cerca en zonas
+    // muy densas). Con ref para que los efectos y callbacks lean el último.
+    const homeDeltaRef = useRef(mapDeltaForRadius(searchRadiusMeters));
+    homeDeltaRef.current = mapDeltaForRadius(searchRadiusMeters);
 
     const [selectedCafeId, setSelectedCafeId] = useState<string | null>(null);
     const [exploredRegion, setExploredRegion] = useState<Region | null>(null);
@@ -439,12 +446,13 @@ export default function MapScreen(
             {
                 latitude: userLocation.latitude,
                 longitude: userLocation.longitude,
-                latitudeDelta: 0.02,
-                longitudeDelta: 0.02,
+                latitudeDelta: homeDeltaRef.current,
+                longitudeDelta: homeDeltaRef.current,
             },
             350
         );
-    }, [userLocation]);
+    // searchRadiusMeters: cuando llega el radio de la búsqueda, ajusta el zoom.
+    }, [userLocation, searchRadiusMeters]);
 
     async function searchInThisArea()
     {
@@ -462,7 +470,7 @@ export default function MapScreen(
 
         try
         {
-            const nearbyCafes = await getNearbyCafes(
+            const { cafes: nearbyCafes } = await getNearbyCafes(
                 exploredRegion.latitude,
                 exploredRegion.longitude
             );
@@ -536,8 +544,8 @@ export default function MapScreen(
         searchReferenceRegionRef.current = {
             latitude: userLocation.latitude,
             longitude: userLocation.longitude,
-            latitudeDelta: 0.02,
-            longitudeDelta: 0.02,
+            latitudeDelta: homeDeltaRef.current,
+            longitudeDelta: homeDeltaRef.current,
         };
 
         programmaticMovementRef.current = true;
@@ -546,8 +554,8 @@ export default function MapScreen(
             {
                 latitude: userLocation.latitude,
                 longitude: userLocation.longitude,
-                latitudeDelta: 0.02,
-                longitudeDelta: 0.02,
+                latitudeDelta: homeDeltaRef.current,
+                longitudeDelta: homeDeltaRef.current,
             },
             animationMs
         );
@@ -608,8 +616,8 @@ export default function MapScreen(
         searchReferenceRegionRef.current = {
             latitude: userLocation.latitude,
             longitude: userLocation.longitude,
-            latitudeDelta: 0.02,
-            longitudeDelta: 0.02,
+            latitudeDelta: homeDeltaRef.current,
+            longitudeDelta: homeDeltaRef.current,
         };
     }, [userLocation]);
 
@@ -708,8 +716,8 @@ export default function MapScreen(
                                 userLocation.latitude,
                             longitude:
                                 userLocation.longitude,
-                            latitudeDelta: 0.02,
-                            longitudeDelta: 0.02,
+                            latitudeDelta: homeDeltaRef.current,
+                            longitudeDelta: homeDeltaRef.current,
                         }}
                         showsUserLocation
                         showsMyLocationButton={false}

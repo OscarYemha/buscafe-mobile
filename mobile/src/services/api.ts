@@ -17,11 +17,17 @@ export type CafeSearchResult = {
     resolvedQuery: string;
 }
 
+export type NearbyCafesResult = {
+    cafes: CafeSummary[];
+    /** Hasta dónde buscó el server (menos de 1 km en zonas muy densas); null si no lo dice. */
+    radiusMeters: number | null;
+};
+
 export async function getNearbyCafes(
     latitude: number,
     longitude: number,
     intent?: string
-): Promise<CafeSummary[]>
+): Promise<NearbyCafesResult>
 {
     const intentQuery =
         intent
@@ -40,7 +46,12 @@ export async function getNearbyCafes(
         throw new Error('No se pudieron obtener las cafeterías cercanas');
     }
 
-    return response.json();
+    const radius = Number(response.headers.get('X-Search-Radius-Meters'));
+
+    return {
+        cafes: await response.json(),
+        radiusMeters: Number.isFinite(radius) && radius > 0 ? radius : null,
+    };
 }
 
 /**

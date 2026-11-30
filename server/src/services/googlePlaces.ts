@@ -251,45 +251,110 @@ export function ringCircles(center: NearbySearchPoint, radiusMeters: number)
 }
 
 /*
- * Cafés a menos de SEARCH_RADIUS_KM, adaptándose a la densidad de la zona:
+ * Radio adaptativo: cuánto más alto, más grandes los círculos chicos y más
+ * probable que alguno se llene (y deje huecos). 1,8 veces la distancia del
+ * café número 20 deja los círculos chicos (radio/2 = 0,9 de esa distancia)
+ * con un poco menos de 20 en una densidad pareja.
+ */
+export const DENSE_RADIUS_FACTOR = 1.8;
+
+type SearchCircle = { center: NearbySearchPoint; radius: number };
+
+const distanceMeters = (a: NearbySearchPoint, b: NearbySearchPoint) =>
+    calculateDistanceKm(a.latitude, a.longitude, b.latitude, b.longitude) * 1000;
+
+/** Distancia del centro del círculo al último (el más lejano) de lo que devolvió Google. */
+function farthestResultMeters(circle: SearchCircle, places: GooglePlace[]): number
+{
+    const farthest = places[places.length - 1]?.location;
+    return farthest ? distanceMeters(circle.center, farthest) : 0;
+}
+
+/*
+ * Los círculos que faltan pedir para completar un círculo que se llenó
+ * (Google devolvió 20 de un círculo con más). Como vienen ordenados por
+ * distancia, lo que está a menos de `farthestMeters` del centro ya vino:
+ * si eso cubre la mitad del radio, el círculo chico del centro no hace
+ * falta. Se descartan los que quedan enteros fuera del área de búsqueda.
+ */
+function circlesToComplete(
+    circle: SearchCircle,
+    farthestMeters: number,
+    searchArea: SearchCircle
+): SearchCircle[]
+{
+    const centerCircle = { center: circle.center, radius: circle.radius / 2 };
+
+    return [
+        ...(farthestMeters >= circle.radius / 2 ? [] : [centerCircle]),
+        ...ringCircles(circle.center, circle.radius),
+    ].filter((sub) => distanceMeters(sub.center, searchArea.center) - sub.radius < searchArea.radius);
+}
+
+export type NearbySearchResult = {
+    places: GooglePlace[];
+    /** Hasta dónde se buscó: SEARCH_RADIUS_KM o menos en zonas muy densas. */
+    radiusMeters: number;
+};
+
+/*
+ * Cafés cercanos, completos hasta un radio que se adapta a la densidad:
  *
- * 1. Una llamada con el círculo entero. Si Google devuelve menos de
- *    NEARBY_MAX_RESULTS, están todos: listo (la mayoría de los barrios).
- * 2. Si devuelve el máximo, la zona es densa: se cubre el círculo con 7
- *    más chicos (ringCircles + el del centro). El del centro solo se pide
- *    si la primera llamada no lo cubrió: como vienen ordenados por
- *    distancia, si el más lejano de los 20 está a más de R/2, todos los de
- *    ese círculo ya vinieron.
+ * 1. Una llamada con el círculo de SEARCH_RADIUS_KM. Si Google devuelve
+ *    menos de NEARBY_MAX_RESULTS, están todos: listo, radio completo.
+ * 2. Si devuelve el máximo, la zona es densa, y cubrir el radio completo
+ *    pediría decenas de llamadas (en el Obelisco, los 20 más cercanos están
+ *    a menos de 200 m). Se achica el radio a DENSE_RADIUS_FACTOR veces la
+ *    distancia del café número 20 (con SEARCH_RADIUS_KM de máximo) y se
+ *    cubre con 7 círculos (ringCircles + el del centro), del tamaño justo
+ *    para que casi nunca se llenen. El del centro casi siempre ya vino en
+ *    la primera llamada.
+ * 3. Si la densidad es despareja, algún círculo chico del lado denso se
+ *    llena igual. Ese se completa una vez más de la misma forma (hasta 7
+ *    llamadas más cada uno). Un solo nivel, para que el costo tenga techo:
+ *    lo que se llene en ese nivel queda como está.
  *
- * En una zona muy densa, algún círculo chico puede volver a llenarse y
- * quedar algún café afuera; se acepta para no multiplicar las llamadas.
+ * Mejor completo hasta 300 m que con manchas hasta 1 km.
  */
 export async function searchCafesNearby(
     latitude: number,
     longitude: number
-): Promise<GooglePlace[]> {
+): Promise<NearbySearchResult> {
     const overrides = await loadPlaceOverrides();
     const center = { latitude, longitude };
-    const radiusMeters = SEARCH_RADIUS_KM * 1000;
+    const maxRadiusMeters = SEARCH_RADIUS_KM * 1000;
+    let radiusMeters = maxRadiusMeters;
 
-    const first = await searchNearbyAtPoint(center, radiusMeters);
+    const first = await searchNearbyAtPoint(center, maxRadiusMeters);
     const results = [first];
 
     if (first.length >= NEARBY_MAX_RESULTS)
     {
-        const farthest = first[first.length - 1]?.location;
-        const firstCoversCenter =
-            farthest !== undefined &&
-            calculateDistanceKm(latitude, longitude, farthest.latitude, farthest.longitude) * 1000 >=
-                radiusMeters / 2;
+        const farthestMeters = first[first.length - 1]?.location
+            ? farthestResultMeters({ center, radius: maxRadiusMeters }, first)
+            : maxRadiusMeters;
 
-        const circles = [
-            ...(firstCoversCenter ? [] : [{ center, radius: radiusMeters / 2 }]),
-            ...ringCircles(center, radiusMeters),
-        ];
+        radiusMeters = Math.min(maxRadiusMeters, DENSE_RADIUS_FACTOR * farthestMeters);
+
+        const searchArea = { center, radius: radiusMeters };
+        const circles = circlesToComplete(searchArea, farthestMeters, searchArea);
+
+        const circleResults = await Promise.all(
+            circles.map((circle) => searchNearbyAtPoint(circle.center, circle.radius))
+        );
+        results.push(...circleResults);
+
+        // Segundo y último nivel: completar los círculos chicos que se llenaron.
+        const subCircles = circles.flatMap((circle, i) =>
+        {
+            const places = circleResults[i]!;
+            return places.length >= NEARBY_MAX_RESULTS
+                ? circlesToComplete(circle, farthestResultMeters(circle, places), searchArea)
+                : [];
+        });
 
         results.push(...await Promise.all(
-            circles.map((circle) => searchNearbyAtPoint(circle.center, circle.radius))
+            subCircles.map((circle) => searchNearbyAtPoint(circle.center, circle.radius))
         ));
     }
 
@@ -303,16 +368,18 @@ export async function searchCafesNearby(
         }
     }
 
-    return Array.from(uniquePlaces.values()).filter((place) =>
+    const places = Array.from(uniquePlaces.values()).filter((place) =>
         place.location !== undefined &&
         calculateDistanceKm(
             latitude,
             longitude,
             place.location.latitude,
             place.location.longitude
-        ) <= SEARCH_RADIUS_KM &&
+        ) * 1000 <= radiusMeters &&
         shouldShowPlace(place, overrides)
     );
+
+    return { places, radiusMeters };
 }
 
 async function searchPlacesByQuery(

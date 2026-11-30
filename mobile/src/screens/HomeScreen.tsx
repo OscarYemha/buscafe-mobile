@@ -30,6 +30,7 @@ import { useReviews } from '../context/ReviewsContext';
 import { useAuth } from '../context/AuthContext';
 import { useFavorites } from '../context/FavoritesContext';
 import { useNearbyCafes } from '../context/NearbyCafesContext';
+import { searchRadiusNotice } from '../utils/searchRadius';
 
 type Props = CompositeScreenProps<
     BottomTabScreenProps<
@@ -57,7 +58,11 @@ export default function HomeScreen({navigation}: Props) {
     markWaitingForLocationSettings,
     locationServicesDisabled,
     enableLocationServices,
+    searchRadiusMeters,
   } = useNearbyCafes();
+
+  // En zonas muy densas se busca menos de 1 km: se aclara hasta dónde.
+  const radiusNotice = searchRadiusNotice(searchRadiusMeters);
 
   const {
     isFavorite,
@@ -208,9 +213,12 @@ export default function HomeScreen({navigation}: Props) {
                 </TouchableOpacity>
             ))}
           </View>
-          <Text style={styles.sectionTitle}>
+          <Text style={[styles.sectionTitle, radiusNotice !== null && styles.sectionTitleWithNotice]}>
             Cafés cerca de vos
           </Text>
+          {radiusNotice && cafes.length > 0 && (
+            <Text style={styles.radiusNotice}>{radiusNotice}</Text>
+          )}
           {loading && (
             <Text style={styles.message}>
               Buscando cafeterías cercanas...
@@ -382,6 +390,16 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
     color: '#4A2416',
+  },
+
+  sectionTitleWithNotice: {
+    marginBottom: 4,
+  },
+
+  radiusNotice: {
+    marginBottom: 14,
+    fontSize: 13,
+    color: '#7A6254',
   },
 
   optionsContainer: {
