@@ -15,7 +15,17 @@ const google = vi.hoisted(() =>
     };
 });
 
-const stats = vi.hoisted(() => ({ getCafeStats: vi.fn() }));
+const stats = vi.hoisted(() =>
+{
+    const getCafeStats = vi.fn();
+
+    return {
+        getCafeStats,
+        // Las listas piden todas juntas: se apoya en el mock de getCafeStats.
+        getCafeStatsForMany: async (ids: string[]) =>
+            new Map(await Promise.all(ids.map(async (id) => [id, await getCafeStats(id)] as const))),
+    };
+});
 
 vi.mock('dotenv/config', () => ({}));
 vi.mock('../lib/prisma.js', async () => ({

@@ -9,7 +9,7 @@ import {
 import { isValidGooglePlaceId } from '../services/cafes.js';
 import { mapGooglePlaceToCafeSummary } from '../services/cafeMapper.js';
 import { calculateDistanceKm } from '../utils/distance.js';
-import { getCafeStats } from '../services/cafeStats.js';
+import { getCafeStats, getCafeStatsForMany, type CafeStats } from '../services/cafeStats.js';
 import {
     filterCafesByRating,
     filterCafesByRecommendation,
@@ -26,10 +26,11 @@ const router = Router();
  * búsqueda): puntaje, lo que usan los filtros por intención y las
  * etiquetas de comida.
  */
-async function communityStatsFor(cafe: { googlePlaceId: string; servesVegetarianFood: boolean | null })
+function communityStatsFor(
+    cafe: { googlePlaceId: string; servesVegetarianFood: boolean | null },
+    stats: CafeStats
+)
 {
-    const stats = await getCafeStats(cafe.googlePlaceId);
-
     return {
         buscafeRating: stats.rating,
         buscafeReviewsCount: stats.reviewsCount,
@@ -104,10 +105,14 @@ router.get('/nearby', async (req, res) => {
                 .map(mapGooglePlaceToCafeSummary)
                 .filter((cafe) => cafe !== null);
 
-        const cafes = await Promise.all(
-            mappedCafes.map(async (cafe) => ({
+        // Una sola consulta a la base para todos los cafés.
+        const statsByPlace = await getCafeStatsForMany(
+            mappedCafes.map((cafe) => cafe.googlePlaceId)
+        );
+
+        const cafes = mappedCafes.map((cafe) => ({
                 ...cafe,
-                ...(await communityStatsFor(cafe)),
+                ...communityStatsFor(cafe, statsByPlace.get(cafe.googlePlaceId)!),
 
                 distanceKm: calculateDistanceKm(
                     latitude,
@@ -115,8 +120,7 @@ router.get('/nearby', async (req, res) => {
                     cafe.latitude,
                     cafe.longitude
                 ),
-            }))
-        );
+            }));
 
         if (
             intent === 'work' ||
@@ -270,13 +274,18 @@ router.get('/search', async (req, res) => {
                 resolvedQuery
             );
 
-        const cafes = await Promise.all(
-            searchResult.places
-                .map(mapGooglePlaceToCafeSummary)
-                .filter((cafe) => cafe !== null)
-                .map(async (cafe) => ({
+        const foundCafes = searchResult.places
+            .map(mapGooglePlaceToCafeSummary)
+            .filter((cafe) => cafe !== null);
+
+        // Una sola consulta a la base para todos los cafés.
+        const statsByPlace = await getCafeStatsForMany(
+            foundCafes.map((cafe) => cafe.googlePlaceId)
+        );
+
+        const cafes = foundCafes.map((cafe) => ({
                     ...cafe,
-                    ...(await communityStatsFor(cafe)),
+                    ...communityStatsFor(cafe, statsByPlace.get(cafe.googlePlaceId)!),
 
                     distanceKm:
                         latitude !== null &&
@@ -288,8 +297,7 @@ router.get('/search', async (req, res) => {
                                 cafe.longitude
                             )
                             : null,
-                }))
-        );
+                }));
 
         return res.json({
             cafes,

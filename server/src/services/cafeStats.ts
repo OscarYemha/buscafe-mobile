@@ -79,6 +79,57 @@ export const countAnswers = (values: Array<boolean | null>): AmenityStats => ({
     responsesCount: values.filter((value) => value !== null).length,
 });
 
+/*
+ * Qué reseñas cuentan y qué datos se traen de cada una. Las ocultas por
+ * denuncias y las de cuentas dadas de baja no se muestran ni cuentan.
+ */
+const REVIEWS_QUERY = {
+    // Las ocultas por denuncias y las de cuentas dadas de baja
+    // no se muestran ni cuentan.
+    where: {
+        hiddenAt: null,
+        NOT: {
+            user: {
+                bannedAt: { not: null },
+            },
+        },
+    },
+    orderBy: {
+        createdAt: 'desc',
+    },
+    select: {
+        id: true,
+        rating: true,
+        comment: true,
+        createdAt: true,
+        editedAt: true,
+
+        coffeeRating: true,
+        foodRating: true,
+        serviceRating: true,
+        comfortRating: true,
+        quietRating: true,
+
+        goodForWork: true,
+        goodForStudy: true,
+        goodForDate: true,
+
+        hasWifi: true,
+        hasPowerOutlets: true,
+
+        hasVegetarianOptions: true,
+        hasVeganOptions: true,
+        hasGlutenFreeOptions: true,
+
+        user: {
+            select: {
+                id: true,
+                name: true,
+            },
+        },
+    },
+} as const;
+
 export async function getCafeStats(
     googlePlaceId: string
 ): Promise<CafeStats> {
@@ -87,56 +138,46 @@ export async function getCafeStats(
             googlePlaceId,
         },
         select: {
-            reviews: {
-                // Las ocultas por denuncias y las de cuentas dadas de baja
-                // no se muestran ni cuentan.
-                where: {
-                    hiddenAt: null,
-                    NOT: {
-                        user: {
-                            bannedAt: { not: null },
-                        },
-                    },
-                },
-                orderBy: {
-                    createdAt: 'desc',
-                },
-                select: {
-                    id: true,
-                    rating: true,
-                    comment: true,
-                    createdAt: true,
-                    editedAt: true,
-
-                    coffeeRating: true,
-                    foodRating: true,
-                    serviceRating: true,
-                    comfortRating: true,
-                    quietRating: true,
-
-                    goodForWork: true,
-                    goodForStudy: true,
-                    goodForDate: true,
-
-                    hasWifi: true,
-                    hasPowerOutlets: true,
-
-                    hasVegetarianOptions: true,
-                    hasVeganOptions: true,
-                    hasGlutenFreeOptions: true,
-
-                    user: {
-                        select: {
-                            id: true,
-                            name: true,
-                        },
-                    },
-                },
-            },
+            reviews: REVIEWS_QUERY,
         },
     });
 
-    if (!cafe || cafe.reviews.length === 0)
+    return computeCafeStats(cafe?.reviews ?? []);
+}
+
+/*
+ * Las estadísticas de varios cafés en una sola consulta (las listas de
+ * cercanos y búsqueda). Los que no están en la base salen vacíos.
+ */
+export async function getCafeStatsForMany(
+    googlePlaceIds: string[]
+): Promise<Map<string, CafeStats>> {
+    const cafes = googlePlaceIds.length === 0
+        ? []
+        : await prisma.cafe.findMany({
+            where: {
+                googlePlaceId: { in: googlePlaceIds },
+            },
+            select: {
+                googlePlaceId: true,
+                reviews: REVIEWS_QUERY,
+            },
+        });
+
+    const reviewsByPlace = new Map(
+        cafes.map((cafe) => [cafe.googlePlaceId, cafe.reviews])
+    );
+
+    return new Map(
+        googlePlaceIds.map((id) => [id, computeCafeStats(reviewsByPlace.get(id) ?? [])])
+    );
+}
+
+export function computeCafeStats(reviews: CafeReview[]): CafeStats
+{
+    const cafe = { reviews };
+
+    if (cafe.reviews.length === 0)
     {
         return {
             rating: null,
