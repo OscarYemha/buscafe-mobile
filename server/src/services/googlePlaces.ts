@@ -136,151 +136,6 @@ function isCafe(place: GooglePlace): boolean {
         return true;
     }
 
-async function searchCafesByText(
-    latitude: number,
-    longitude: number,
-    pageToken?: string
-): Promise<GoogleTextSearchResponse> {
-    const apiKey = process.env.GOOGLE_PLACES_API_KEY;
-
-    if (!apiKey) {
-        throw new Error(
-            'GOOGLE_PLACES_API_KEY no está definida'
-        );
-    }
-
-    const response = await fetch(
-        GOOGLE_TEXT_SEARCH_URL,
-        {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Goog-Api-Key': apiKey,
-                'X-Goog-FieldMask': [
-                    'places.id',
-                    'places.displayName',
-                    'places.formattedAddress',
-                    'places.addressComponents',
-                    'places.location',
-                    'places.types',
-                    'places.primaryType',
-                    'places.primaryTypeDisplayName',
-                    'places.googleMapsTypeLabel',
-                    'places.rating',
-                    'places.userRatingCount',
-                    'places.businessStatus',
-                    'places.priceLevel',
-                    'places.allowsDogs',
-                    'places.servesVegetarianFood',
-                    'places.currentOpeningHours.openNow',
-                    'nextPageToken',
-                ].join(','),
-            },
-            body: JSON.stringify({
-                textQuery: 'cafeterías',
-                pageSize: PAGE_SIZE,
-                rankPreference: 'DISTANCE',
-                locationBias: {
-                    circle: {
-                        center: {
-                            latitude,
-                            longitude,
-                        },
-                        radius:
-                            SEARCH_RADIUS_KM *
-                            METERS_PER_KM,
-                    },
-                },
-                languageCode: 'es',
-                regionCode: 'AR',
-                ...(pageToken && {
-                    pageToken,
-                }),
-            }),
-        }
-    );
-
-    if (!response.ok) {
-        const errorBody =
-            await response.text();
-
-        throw new Error(
-            `Error de Google Text Search: ` +
-            `${response.status} ${errorBody}`
-        );
-    }
-
-    const data: GoogleTextSearchResponse =
-        await response.json();
-
-    return data;
-}
-
-export async function searchAllCafesByText(
-    latitude: number,
-    longitude: number
-): Promise<GooglePlace[]> {
-    const overrides = await loadPlaceOverrides();
-
-    const places: GooglePlace[] = [];
-
-    let pageToken: string | undefined;
-    let pageCount = 0;
-
-    do {
-        pageCount++;
-        const response =
-            await searchCafesByText(
-                latitude,
-                longitude,
-                pageToken
-            );
-
-        places.push(
-            ...(response.places ?? [])
-        );
-
-        pageToken =
-            response.nextPageToken;
-    }
-    while (
-        pageToken &&
-        pageCount < MAX_PAGES
-    );
-
-    const uniquePlaces =
-        Array.from(
-            new Map(
-                places.map((place) => [
-                    place.id,
-                    place,
-                ])
-            ).values()
-        );
-
-    const nearbyPlaces =
-        uniquePlaces.filter((place) => {
-            if (
-                !place.location ||
-                !shouldShowPlace(place, overrides)
-            ) {
-                return false;
-            }
-
-            const distanceKm =
-                calculateDistanceKm(
-                    latitude,
-                    longitude,
-                    place.location.latitude,
-                    place.location.longitude
-                );
-
-            return distanceKm <= SEARCH_RADIUS_KM;
-        });
-
-    return nearbyPlaces;
-}
-
 interface NearbySearchPoint {
     latitude: number;
     longitude: number;
@@ -358,84 +213,106 @@ async function searchNearbyAtPoint(
     return data.places ?? [];
 }
 
+/** Google devuelve como máximo esta cantidad por llamada, sin "página siguiente". */
+export const NEARBY_MAX_RESULTS = 20;
+
+const METERS_PER_DEGREE_LATITUDE = 111_320;
+
+/** Un punto a `meters` del centro, en la dirección `angleDegrees` (0 = este). */
+function offsetPoint(
+    center: NearbySearchPoint,
+    meters: number,
+    angleDegrees: number
+): NearbySearchPoint
+{
+    const angle = angleDegrees * Math.PI / 180;
+    const metersPerDegreeLongitude =
+        METERS_PER_DEGREE_LATITUDE * Math.cos(center.latitude * Math.PI / 180);
+
+    return {
+        latitude: center.latitude + (meters * Math.sin(angle)) / METERS_PER_DEGREE_LATITUDE,
+        longitude: center.longitude + (meters * Math.cos(angle)) / metersPerDegreeLongitude,
+    };
+}
+
+/*
+ * Los 6 círculos de radio R/2 alrededor del centro, a R·√3/2 de distancia.
+ * Junto con un círculo de radio R/2 en el centro cubren el círculo de
+ * radio R entero, sin huecos (la forma clásica de cubrir un círculo con 7).
+ */
+export function ringCircles(center: NearbySearchPoint, radiusMeters: number)
+{
+    const distance = radiusMeters * Math.sqrt(3) / 2;
+
+    return [0, 60, 120, 180, 240, 300].map((angle) => ({
+        center: offsetPoint(center, distance, angle),
+        radius: radiusMeters / 2,
+    }));
+}
+
+/*
+ * Cafés a menos de SEARCH_RADIUS_KM, adaptándose a la densidad de la zona:
+ *
+ * 1. Una llamada con el círculo entero. Si Google devuelve menos de
+ *    NEARBY_MAX_RESULTS, están todos: listo (la mayoría de los barrios).
+ * 2. Si devuelve el máximo, la zona es densa: se cubre el círculo con 7
+ *    más chicos (ringCircles + el del centro). El del centro solo se pide
+ *    si la primera llamada no lo cubrió: como vienen ordenados por
+ *    distancia, si el más lejano de los 20 está a más de R/2, todos los de
+ *    ese círculo ya vinieron.
+ *
+ * En una zona muy densa, algún círculo chico puede volver a llenarse y
+ * quedar algún café afuera; se acepta para no multiplicar las llamadas.
+ */
 export async function searchCafesNearby(
     latitude: number,
     longitude: number
 ): Promise<GooglePlace[]> {
     const overrides = await loadPlaceOverrides();
+    const center = { latitude, longitude };
+    const radiusMeters = SEARCH_RADIUS_KM * 1000;
 
-    const offsetLatitude = 0.0045;
+    const first = await searchNearbyAtPoint(center, radiusMeters);
+    const results = [first];
 
-    const offsetLongitude =
-        0.0045 /
-        Math.cos(latitude * Math.PI / 180);
+    if (first.length >= NEARBY_MAX_RESULTS)
+    {
+        const farthest = first[first.length - 1]?.location;
+        const firstCoversCenter =
+            farthest !== undefined &&
+            calculateDistanceKm(latitude, longitude, farthest.latitude, farthest.longitude) * 1000 >=
+                radiusMeters / 2;
 
-    const searchPoints: NearbySearchPoint[] = [
-        {
-            latitude,
-            longitude,
-        },
-        {
-            latitude: latitude + offsetLatitude,
-            longitude,
-        },
-        {
-            latitude: latitude - offsetLatitude,
-            longitude,
-        },
-        {
-            latitude,
-            longitude: longitude + offsetLongitude,
-        },
-        {
-            latitude,
-            longitude: longitude - offsetLongitude,
-        },
-    ];
+        const circles = [
+            ...(firstCoversCenter ? [] : [{ center, radius: radiusMeters / 2 }]),
+            ...ringCircles(center, radiusMeters),
+        ];
 
-    const results = await Promise.all(
-        searchPoints.map((point) =>
-            searchNearbyAtPoint(
-                point,
-                600
-            )
-        )
-    );
+        results.push(...await Promise.all(
+            circles.map((circle) => searchNearbyAtPoint(circle.center, circle.radius))
+        ));
+    }
 
     const uniquePlaces = new Map<string, GooglePlace>();
 
     for (const places of results) {
         for (const place of places) {
             if (place.id) {
-                uniquePlaces.set(
-                    place.id,
-                    place
-                );
+                uniquePlaces.set(place.id, place);
             }
         }
     }
 
-    const nearbyPlaces =
-        Array.from(uniquePlaces.values())
-            .filter((place) => {
-                if (!place.location) {
-                    return false;
-                }
-
-                const distanceKm =
-                    calculateDistanceKm(
-                        latitude,
-                        longitude,
-                        place.location.latitude,
-                        place.location.longitude
-                    );
-
-                return (
-                    distanceKm <= SEARCH_RADIUS_KM
-                );
-            });
-
-    return nearbyPlaces.filter((place) => shouldShowPlace(place, overrides));
+    return Array.from(uniquePlaces.values()).filter((place) =>
+        place.location !== undefined &&
+        calculateDistanceKm(
+            latitude,
+            longitude,
+            place.location.latitude,
+            place.location.longitude
+        ) <= SEARCH_RADIUS_KM &&
+        shouldShowPlace(place, overrides)
+    );
 }
 
 async function searchPlacesByQuery(
