@@ -689,12 +689,6 @@ export default function CafeDetailScreen({ route, navigation }: Props)
                                 cafe.googlePlaceId,
                             cafeName:
                                 cafe.name,
-                            cafeAddress:
-                                cafe.address,
-                            cafeLatitude:
-                                cafe.latitude,
-                            cafeLongitude:
-                                cafe.longitude,
                         })
                     }
                 >

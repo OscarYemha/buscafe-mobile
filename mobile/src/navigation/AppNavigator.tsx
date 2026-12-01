@@ -46,9 +46,6 @@ export type RootStackParamlist = {
     AddReview: {
         googlePlaceId: string;
         cafeName: string;
-        cafeAddress: string;
-        cafeLatitude: number;
-        cafeLongitude: number;
     };
     EditReview: {
         review: MyReview;

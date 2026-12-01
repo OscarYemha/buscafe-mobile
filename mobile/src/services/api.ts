@@ -180,10 +180,6 @@ export async function getCafeDetails(
 
 export type CreateReviewData = {
     googlePlaceId: string;
-    cafeName: string;
-    cafeAddress: string;
-    cafeLatitude: number;
-    cafeLongitude: number;
 
     rating: number;
     comment: string;
@@ -249,7 +245,7 @@ export async function createReview(
  */
 export type UpdateReviewData = Omit<
     CreateReviewData,
-    'googlePlaceId' | 'cafeName' | 'cafeAddress' | 'cafeLatitude' | 'cafeLongitude' | 'idempotencyKey'
+    'googlePlaceId' | 'idempotencyKey'
 >;
 
 async function sendReviewChange(
@@ -957,10 +953,6 @@ export type Favorite = {
 
 export type AddFavoriteData = {
     googlePlaceId: string;
-    cafeName: string;
-    cafeAddress: string;
-    cafeLatitude: number;
-    cafeLongitude: number;
 };
 
 export type MyReview = {
