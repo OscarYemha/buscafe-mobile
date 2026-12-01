@@ -474,12 +474,6 @@ export default function AddReviewScreen({ route, navigation }: Props) {
             return;
         }
 
-        const {
-            cafeAddress,
-            cafeLatitude,
-            cafeLongitude,
-        } = newReviewParams!;
-
         Alert.alert(
             '¿Publicar reseña?',
             `¿Querés publicar tu reseña de ${cafeName}?`,
@@ -503,10 +497,6 @@ export default function AddReviewScreen({ route, navigation }: Props) {
                         {
                             const reviewData = {
                                 googlePlaceId,
-                                cafeName,
-                                cafeAddress,
-                                cafeLatitude,
-                                cafeLongitude,
 
                                 ...reviewContent,
                             };
