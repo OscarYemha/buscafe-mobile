@@ -10,6 +10,7 @@ import {
 import { AppState, Platform } from 'react-native';
 import { CafeSummary } from '../types/CafeSummary';
 import { getNearbyCafes } from '../services/api';
+import { searchErrorMessage } from '../services/apiError';
 import {
     getCurrentLocation,
     UserLocation,
@@ -129,9 +130,10 @@ export function NearbyCafesProvider(
                         requestIdRef.current
                     )
                     {
-                        setError(
+                        setError(searchErrorMessage(
+                            error,
                             'No se pudieron cargar las cafeterías cercanas.'
-                        );
+                        ));
                     }
                 }
                 finally

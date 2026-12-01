@@ -51,7 +51,7 @@ export async function getNearbyCafes(
 
     if (!response.ok)
     {
-        throw new Error('No se pudieron obtener las cafeterías cercanas');
+        throw await apiErrorFromResponse(response, 'No se pudieron obtener las cafeterías cercanas');
     }
 
     const radius = Number(response.headers.get('X-Search-Radius-Meters'));
@@ -160,9 +160,7 @@ export async function searchCafes(
 
     if (!response.ok)
     {
-        throw new Error(
-            'No se pudieron buscar cafeterías'
-        );
+        throw await apiErrorFromResponse(response, 'No se pudieron buscar cafeterías');
     }
 
     return response.json();
@@ -179,9 +177,7 @@ export async function getCafeDetails(
 
     if (!response.ok)
     {
-        throw new Error(
-            'No se pudo obtener el detalle de la cafetería'
-        );
+        throw await apiErrorFromResponse(response, 'No se pudo obtener el detalle de la cafetería');
     }
 
     return response.json();

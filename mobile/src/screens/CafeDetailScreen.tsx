@@ -25,7 +25,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamlist } from '../navigation/AppNavigator';
 import { CafeReportReason, getCafeDetails, isInvalidSessionError, reportCafe } from '../services/api';
-import { isApiError, formatWaitTime } from '../services/apiError';
+import { isApiError, formatWaitTime, searchErrorMessage } from '../services/apiError';
 import { getErrorMessage } from '../utils/errorMessages';
 import ReviewCard from '../components/ReviewCard';
 import { useReviewReport } from '../hooks/useReviewReport';
@@ -234,9 +234,10 @@ export default function CafeDetailScreen({ route, navigation }: Props)
         {
             console.error('Error al cargar cafetería:', error);
 
-            setError(
+            setError(searchErrorMessage(
+                error,
                 'No se pudo actualizar la información de la cafetería'
-            );
+            ));
         }
         finally
         {
