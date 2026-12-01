@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import * as FileSystem from 'expo-file-system/legacy';
+import { searchErrorMessage } from './apiError';
 import {
     changePassword,
     getCurrentUser,
@@ -192,5 +193,27 @@ describe('cafés cercanos (getNearbyCafes)', () =>
         fetchMock.mockResolvedValue(nearbyResponse({}));
 
         expect((await getNearbyCafes(-34.6, -58.38)).canExpand).toBe(false);
+    });
+});
+
+describe('tope diario de Google', () =>
+{
+    it('la búsqueda tira el mensaje del server (503) para mostrarlo tal cual', async () =>
+    {
+        const message = 'Por hoy se pausaron las búsquedas de cafeterías. Volvé a intentar mañana.';
+        fetchMock.mockResolvedValue(jsonResponse(503, { error: message, quotaExceeded: true }));
+
+        const error = await getNearbyCafes(-34.6, -58.38).catch((e: unknown) => e);
+
+        expect(searchErrorMessage(error, 'genérico')).toBe(message);
+    });
+
+    it('otros errores muestran el mensaje genérico de la pantalla', async () =>
+    {
+        fetchMock.mockResolvedValue(jsonResponse(500, { error: 'detalle interno' }));
+
+        const error = await getNearbyCafes(-34.6, -58.38).catch((e: unknown) => e);
+
+        expect(searchErrorMessage(error, 'genérico')).toBe('genérico');
     });
 });

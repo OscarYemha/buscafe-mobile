@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Response, Router } from 'express';
 import {
     getPlaceDetails,
     getPlacePhoto,
@@ -7,6 +7,7 @@ import {
     searchCafesNearby,
 } from '../services/googlePlaces.js';
 import { isValidGooglePlaceId } from '../services/cafes.js';
+import { GoogleQuotaExceededError, QUOTA_EXCEEDED_MESSAGE } from '../services/googleQuota.js';
 import { mapGooglePlaceToCafeSummary } from '../services/cafeMapper.js';
 import { calculateDistanceKm } from '../utils/distance.js';
 import { getCafeStats, getCafeStatsForMany, type CafeStats } from '../services/cafeStats.js';
@@ -72,6 +73,21 @@ function communityStatsFor(
         // app filtra por categoría sin volver a buscar.
         intents: cafeIntents({ ...cafe, ...community, distanceKm: null }),
     };
+}
+
+/*
+ * Tope diario de llamadas a Google alcanzado (services/googleQuota.ts):
+ * 503 con un mensaje para mostrar tal cual. Devuelve true si respondió.
+ */
+function respondIfQuotaExceeded(error: unknown, res: Response): boolean
+{
+    if (!(error instanceof GoogleQuotaExceededError))
+    {
+        return false;
+    }
+
+    res.status(503).json({ error: QUOTA_EXCEEDED_MESSAGE, quotaExceeded: true });
+    return true;
 }
 
 router.get('/nearby', async (req, res) => {
@@ -205,6 +221,8 @@ router.get('/nearby', async (req, res) => {
     }
     catch (error)
     {
+        if (respondIfQuotaExceeded(error, res)) return;
+
         console.error(error);
 
         return res.status(500).json({
@@ -327,6 +345,8 @@ router.get('/search', async (req, res) => {
     }
     catch (error)
     {
+        if (respondIfQuotaExceeded(error, res)) return;
+
         console.error(error);
 
         return res.status(500).json({
@@ -373,6 +393,8 @@ router.get('/place/:googlePlaceId/photo/:index', async (req, res) => {
                 error: 'Fotografía no disponible',
             });
         }
+
+        if (respondIfQuotaExceeded(error, res)) return;
 
         console.error('ERROR OBTENIENDO FOTOGRAFÍA:', error);
 
@@ -559,6 +581,8 @@ router.get('/place/:googlePlaceId', async (req, res) => {
                 error: 'No se pudo obtener la cafetería',
             });
         }
+
+        if (respondIfQuotaExceeded(error, res)) return;
 
         console.error(error);
 

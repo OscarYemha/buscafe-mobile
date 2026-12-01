@@ -127,3 +127,15 @@ export function formatWaitTime(seconds: number): string
         ? hoursText
         : `${hoursText} y ${minutesText}`;
 }
+
+/**
+ * Mensaje para mostrar cuando falla una búsqueda: el del server si se
+ * llegó al tope diario de Google (503, "Volvé a intentar mañana"); si no,
+ * el genérico de la pantalla.
+ */
+export function searchErrorMessage(error: unknown, fallbackMessage: string): string
+{
+    return isApiError(error) && error.status === 503
+        ? error.message
+        : fallbackMessage;
+}

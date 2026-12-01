@@ -52,6 +52,7 @@ vi.mock('../services/cafeStats.js', () => stats);
 
 import app from '../app.js';
 import { GooglePlaceNotFoundError } from '../services/googlePlaces.js';
+import { GoogleQuotaExceededError, QUOTA_EXCEEDED_MESSAGE } from '../services/googleQuota.js';
 
 const OBELISCO = { latitude: -34.6037, longitude: -58.3816 };
 
@@ -309,6 +310,16 @@ describe('GET /cafes/nearby', () =>
 
         expect((await get('/cafes/nearby?latitude=-34.6&longitude=-58.38')).status).toBe(500);
     });
+
+    it('503 con el mensaje para mostrar si se llegó al tope diario de Google', async () =>
+    {
+        google.searchCafesNearby.mockRejectedValue(new GoogleQuotaExceededError());
+
+        const res = await get('/cafes/nearby?latitude=-34.6&longitude=-58.38');
+
+        expect(res.status).toBe(503);
+        expect(res.body).toEqual({ error: QUOTA_EXCEEDED_MESSAGE, quotaExceeded: true });
+    });
 });
 
 describe('GET /cafes/search', () =>
@@ -489,6 +500,13 @@ describe('GET /cafes/place/:googlePlaceId', () =>
         google.getPlaceDetails.mockRejectedValue(new Error('cuota agotada'));
 
         expect((await get('/cafes/place/ChIJx')).status).toBe(500);
+    });
+
+    it('503 si se llegó al tope diario de Google', async () =>
+    {
+        google.getPlaceDetails.mockRejectedValue(new GoogleQuotaExceededError());
+
+        expect((await get('/cafes/place/ChIJx')).status).toBe(503);
     });
 });
 

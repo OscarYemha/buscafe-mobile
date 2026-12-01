@@ -20,6 +20,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamlist } from '../navigation/AppNavigator';
 import { searchCafes } from '../services/api';
+import { searchErrorMessage } from '../services/apiError';
 import {
     getCurrentLocation,
     UserLocation,
@@ -161,9 +162,10 @@ export default function SearchScreen(
                     setSearchResults([]);
                     setNextPageToken(null);
                     setResolvedQuery(null);
-                    setSearchError(
+                    setSearchError(searchErrorMessage(
+                        error,
                         'No se pudieron buscar cafeterías.'
-                    );
+                    ));
                 }
                 finally
                 {
@@ -226,9 +228,10 @@ export default function SearchScreen(
                 error
             );
 
-            setSearchError(
+            setSearchError(searchErrorMessage(
+                error,
                 'No se pudieron cargar más cafeterías'
-            );
+            ));
         }
         finally
         {

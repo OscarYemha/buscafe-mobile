@@ -20,6 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import MapView, { Marker, Region } from 'react-native-maps';
 import { useNearbyCafes } from '../context/NearbyCafesContext';
 import { getNearbyCafes } from '../services/api';
+import { searchErrorMessage } from '../services/apiError';
 import { CafeSummary } from '../types/CafeSummary';
 import {
     CompositeScreenProps,
@@ -500,9 +501,10 @@ export default function MapScreen(
 
             if (requestId === explorationRequestIdRef.current)
             {
-                setExplorationError(
+                setExplorationError(searchErrorMessage(
+                    error,
                     'No se pudieron buscar cafeterías en esta zona.'
-                );
+                ));
 
                 setShowSearchAreaButton(true);
             }

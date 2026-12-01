@@ -14,6 +14,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamlist } from '../navigation/AppNavigator';
 import { cafeIntents } from '../data/cafeIntents';
 import { getNearbyCafes } from '../services/api';
+import { searchErrorMessage } from '../services/apiError';
 import { CafeSummary } from '../types/CafeSummary';
 import NearbyCafeCard from '../components/NearbyCafeCard';
 import { useAuth } from '../context/AuthContext';
@@ -187,7 +188,7 @@ export default function ResultsScreen({ route, navigation }: Props)
 
             if (requestId === requestIdRef.current)
             {
-                setError('No se pudieron actualizar las cafeterías.');
+                setError(searchErrorMessage(error, 'No se pudieron actualizar las cafeterías.'));
             }
         }
         finally
@@ -256,7 +257,7 @@ export default function ResultsScreen({ route, navigation }: Props)
 
             if (requestId === requestIdRef.current)
             {
-                setError('No se pudo buscar más lejos.');
+                setError(searchErrorMessage(error, 'No se pudo buscar más lejos.'));
             }
         }
         finally

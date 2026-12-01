@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { reserveGoogleCall } from './googleQuota.js';
 import {
     GooglePlace,
     GoogleTextSearchResponse,
@@ -152,6 +153,9 @@ async function searchNearbyAtPoint(
             'GOOGLE_PLACES_API_KEY no está configurada'
         );
     }
+
+    // Cuenta para el tope diario (tira si ya se pasó).
+    await reserveGoogleCall();
 
     const response = await fetch(
         GOOGLE_NEARBY_SEARCH_URL,
@@ -418,6 +422,9 @@ async function searchPlacesByQuery(
         );
     }
 
+    // Cuenta para el tope diario (tira si ya se pasó).
+    await reserveGoogleCall();
+
     const response = await fetch(
         GOOGLE_TEXT_SEARCH_URL,
         {
@@ -564,6 +571,9 @@ export async function getPlaceDetails(
             'GOOGLE_PLACES_API_KEY no está definida'
         );
     }
+
+    // Cuenta para el tope diario (tira si ya se pasó).
+    await reserveGoogleCall();
 
     const response = await fetch(
         `${GOOGLE_PLACE_DETAILS_URL}/${encodeURIComponent(googlePlaceId)}` +
