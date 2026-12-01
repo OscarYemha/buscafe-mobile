@@ -3,6 +3,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import {
     changePassword,
     getCurrentUser,
+    getNearbyCafes,
     InvalidSessionError,
     isInvalidSessionError,
     removeFavorite,
@@ -155,5 +156,41 @@ describe('al abrir la app (getCurrentUser)', () =>
         fetchMock.mockResolvedValue(jsonResponse(200, user));
 
         await expect(getCurrentUser('token-guardado')).resolves.toEqual({ user, renewedToken: null });
+    });
+});
+
+describe('cafés cercanos (getNearbyCafes)', () =>
+{
+    const nearbyResponse = (headers: Record<string, string>) =>
+        new Response(JSON.stringify([]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json', ...headers },
+        });
+
+    it('por defecto no pide la búsqueda completa y lee si hay más lejos', async () =>
+    {
+        fetchMock.mockResolvedValue(nearbyResponse({ 'X-Search-Radius-Meters': '160', 'X-Search-Can-Expand': 'true' }));
+
+        const result = await getNearbyCafes(-34.6, -58.38);
+
+        expect(fetchMock.mock.calls[0][0]).not.toContain('expanded');
+        expect(result).toEqual({ cafes: [], radiusMeters: 160, canExpand: true });
+    });
+
+    it('"Buscar más lejos" manda expanded=true', async () =>
+    {
+        fetchMock.mockResolvedValue(nearbyResponse({ 'X-Search-Radius-Meters': '290', 'X-Search-Can-Expand': 'false' }));
+
+        const result = await getNearbyCafes(-34.6, -58.38, 'work', { expanded: true });
+
+        expect(fetchMock.mock.calls[0][0]).toContain('&intent=work&expanded=true');
+        expect(result.canExpand).toBe(false);
+    });
+
+    it('con un server viejo (sin el encabezado) no ofrece buscar más lejos', async () =>
+    {
+        fetchMock.mockResolvedValue(nearbyResponse({}));
+
+        expect((await getNearbyCafes(-34.6, -58.38)).canExpand).toBe(false);
     });
 });

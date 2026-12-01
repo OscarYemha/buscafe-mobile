@@ -44,6 +44,7 @@ export default function ResultsScreen({ route, navigation }: Props)
         userLocation,
         cafes: loadedNearbyCafes,
         searchRadiusMeters: loadedRadiusMeters,
+        canExpandSearch: loadedCanExpand,
     } = useNearbyCafes();
 
     // "Ver todos" de Home manda coordenadas fijas (GPS); las categorías
@@ -69,8 +70,14 @@ export default function ResultsScreen({ route, navigation }: Props)
     // Los cafés ya cargados de "Cerca de vos", leídos con ref: que se
     // actualicen (por ejemplo, al moverse el GPS) no tiene que recargar
     // esta pantalla ni volver a consultar a Google.
-    const loadedNearbyRef = useRef({ cafes: loadedNearbyCafes, location: userLocation, radiusMeters: loadedRadiusMeters });
-    loadedNearbyRef.current = { cafes: loadedNearbyCafes, location: userLocation, radiusMeters: loadedRadiusMeters };
+    const loadedNearby = {
+        cafes: loadedNearbyCafes,
+        location: userLocation,
+        radiusMeters: loadedRadiusMeters,
+        canExpand: loadedCanExpand,
+    };
+    const loadedNearbyRef = useRef(loadedNearby);
+    loadedNearbyRef.current = loadedNearby;
     const refreshingRef = useRef(false);
     const requestInProgressRef = useRef(false);
 
@@ -79,6 +86,8 @@ export default function ResultsScreen({ route, navigation }: Props)
 
     const [cafes, setCafes] = useState<CafeSummary[]>([]);
     const [searchRadiusMeters, setSearchRadiusMeters] = useState<number | null>(null);
+    const [canExpand, setCanExpand] = useState(false);
+    const [expanding, setExpanding] = useState(false);
     const radiusNotice = searchRadiusNotice(searchRadiusMeters);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -122,6 +131,7 @@ export default function ResultsScreen({ route, navigation }: Props)
                 ++requestIdRef.current;
                 setCafes(reused);
                 setSearchRadiusMeters(loadedNearbyRef.current.radiusMeters);
+                setCanExpand(loadedNearbyRef.current.canExpand);
                 setError(null);
                 setLoading(false);
                 return;
@@ -153,7 +163,7 @@ export default function ResultsScreen({ route, navigation }: Props)
 
         try
         {
-            const { cafes: nearbyCafes, radiusMeters } = await getNearbyCafes(
+            const { cafes: nearbyCafes, radiusMeters, canExpand: moreFarther } = await getNearbyCafes(
                 latitude,
                 longitude,
                 intent
@@ -166,6 +176,7 @@ export default function ResultsScreen({ route, navigation }: Props)
 
             setCafes(nearbyCafes);
             setSearchRadiusMeters(radiusMeters);
+            setCanExpand(moreFarther);
         }
         catch (error)
         {
@@ -207,6 +218,56 @@ export default function ResultsScreen({ route, navigation }: Props)
     {
         void loadNearbyCafes(true);
     }, [loadNearbyCafes]);
+
+    /*
+     * "Buscar más lejos": la búsqueda completa (hasta 17 llamadas a Google,
+     * que se pagan), solo cuando la persona la pide. Reemplaza la lista:
+     * los cafés de antes vienen también en la nueva.
+     */
+    const handleExpand = useCallback(async () =>
+    {
+        if (latitude === undefined || longitude === undefined || requestInProgressRef.current)
+        {
+            return;
+        }
+
+        const requestId = ++requestIdRef.current;
+
+        requestInProgressRef.current = true;
+        setExpanding(true);
+        setError(null);
+
+        try
+        {
+            const result = await getNearbyCafes(latitude, longitude, intent, { expanded: true });
+
+            if (requestId !== requestIdRef.current)
+            {
+                return;
+            }
+
+            setCafes(result.cafes);
+            setSearchRadiusMeters(result.radiusMeters);
+            setCanExpand(result.canExpand);
+        }
+        catch (error)
+        {
+            console.error('Error al buscar más lejos:', error);
+
+            if (requestId === requestIdRef.current)
+            {
+                setError('No se pudo buscar más lejos.');
+            }
+        }
+        finally
+        {
+            if (requestId === requestIdRef.current)
+            {
+                requestInProgressRef.current = false;
+                setExpanding(false);
+            }
+        }
+    }, [latitude, longitude, intent]);
 
     const handleFavoritePress = async (cafe: CafeSummary) =>
     {
@@ -396,6 +457,24 @@ export default function ResultsScreen({ route, navigation }: Props)
                         }}
                     />
                 ))}
+
+                {/* Zona densa: se muestran los más cercanos y hay más lejos.
+                    También con la lista vacía: en una categoría puede no
+                    haber ninguno entre los más cercanos. */}
+                {canExpand && !loading && !refreshing && (
+                    <TouchableOpacity
+                        style={[styles.expandButton, expanding && styles.expandButtonBusy]}
+                        onPress={() => void handleExpand()}
+                        disabled={expanding}
+                        accessibilityRole="button"
+                    >
+                        {expanding ? (
+                            <ActivityIndicator color="#FFFFFF" />
+                        ) : (
+                            <Text style={styles.expandButtonText}>Buscar más lejos</Text>
+                        )}
+                    </TouchableOpacity>
+                )}
             </ScrollView>
 
             {showScrollTop && (
@@ -502,6 +581,26 @@ const styles = StyleSheet.create({
         color: '#7A6254',
         textAlign: 'center',
         lineHeight: 21,
+    },
+
+    // Mismos colores que "Cómo llegar".
+    expandButton: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: 48,
+        marginTop: 6,
+        borderRadius: 14,
+        backgroundColor: '#6B3A22',
+    },
+
+    expandButtonBusy: {
+        opacity: 0.7,
+    },
+
+    expandButtonText: {
+        color: '#FFFFFF',
+        fontSize: 16,
+        fontWeight: '700',
     },
 
     scrollTopButton: {

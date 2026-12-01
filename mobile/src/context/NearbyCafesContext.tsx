@@ -27,6 +27,8 @@ type NearbyCafesContextValue = {
     cafes: CafeSummary[];
     /** Hasta dónde se buscó (menos de 1 km en zonas muy densas); null si no se sabe. */
     searchRadiusMeters: number | null;
+    /** Hay más cafés más lejos ("Buscar más lejos" en la lista). */
+    canExpandSearch: boolean;
     loading: boolean;
     error: string | null;
     canAskLocationAgain: boolean;
@@ -52,6 +54,7 @@ export function NearbyCafesProvider(
 
     const [cafes, setCafes] = useState<CafeSummary[]>([]);
     const [searchRadiusMeters, setSearchRadiusMeters] = useState<number | null>(null);
+    const [canExpandSearch, setCanExpandSearch] = useState(false);
 
     const [loading, setLoading] = useState(true);
 
@@ -96,7 +99,7 @@ export function NearbyCafesProvider(
 
                 try
                 {
-                    const { cafes: nearbyCafes, radiusMeters } =
+                    const { cafes: nearbyCafes, radiusMeters, canExpand } =
                         await getNearbyCafes(
                             location.latitude,
                             location.longitude
@@ -112,6 +115,7 @@ export function NearbyCafesProvider(
 
                     setCafes(nearbyCafes);
                     setSearchRadiusMeters(radiusMeters);
+                    setCanExpandSearch(canExpand);
                 }
                 catch (error)
                 {
@@ -499,6 +503,7 @@ export function NearbyCafesProvider(
                 userLocation,
                 cafes,
                 searchRadiusMeters,
+                canExpandSearch,
                 loading,
                 error,
                 canAskLocationAgain,
