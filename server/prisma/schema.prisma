@@ -207,3 +207,15 @@ model PlaceOverride {
   note          String?
   createdAt     DateTime            @default(now())
 }
+
+/**
+ * Llamadas pagas a Google Places por día (hora de Argentina), para el tope
+ * diario (services/googleQuota.ts). En la base y no en memoria: el conteo
+ * no se pierde si Render reinicia o duerme el server.
+ */
+model GoogleApiUsage {
+  day             DateTime  @id @db.Date
+  calls           Int       @default(0)
+  // Ya se avisó por mail que se llegó al tope (una vez por día).
+  limitNotifiedAt DateTime?
+}

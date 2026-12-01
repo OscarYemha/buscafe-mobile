@@ -217,6 +217,7 @@ export const db = {
     cafeReports: new Table([], () => ({ comment: null, resolvedAt: null, resolution: null })),
     cafeSuggestions: new Table([], () => ({ comment: null, resolvedAt: null, resolution: null, googlePlaceId: null })),
     placeOverrides: new Table([], () => ({ note: null })),
+    googleApiUsage: new Table([], () => ({ calls: 0, limitNotifiedAt: null })),
 
     reset()
     {
@@ -228,6 +229,7 @@ export const db = {
         this.cafeReports.reset();
         this.cafeSuggestions.reset();
         this.placeOverrides.reset();
+        this.googleApiUsage.reset();
     },
 };
 
@@ -495,6 +497,36 @@ export const fakePrisma = {
     },
     placeOverride: {
         findMany: async () => db.placeOverrides.rows.map((row) => ({ ...row })),
+    },
+    // Tope diario de Google: `day` es un Date, se compara por valor.
+    googleApiUsage: {
+        upsert: async ({ where = {}, create = {}, update = {} }: Args) =>
+        {
+            const day = (where.day as Date).getTime();
+            let row = db.googleApiUsage.rows.find((r) => (r.day as Date).getTime() === day);
+
+            if (row)
+            {
+                db.googleApiUsage.patch(row, update);
+            }
+            else
+            {
+                row = db.googleApiUsage.insert(create);
+            }
+
+            return { ...row };
+        },
+        updateMany: async ({ where = {}, data = {} }: Args) =>
+        {
+            const { day, ...rest } = where as { day: Date } & Where;
+            const rows = db.googleApiUsage.rows.filter((r) =>
+                (r.day as Date).getTime() === day.getTime() && matches(r, rest)
+            );
+
+            rows.forEach((row) => db.googleApiUsage.patch(row, data));
+
+            return { count: rows.length };
+        },
     },
     favorite: {
         upsert: async ({ where = {}, create = {}, update = {}, include }: Args) =>
