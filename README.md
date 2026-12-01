@@ -14,16 +14,16 @@ La comunidad reseña cada lugar con datos que Google no tiene (Wi-Fi, enchufes, 
   <tr>
     <td align="center"><img src="docs/screenshots/inicio.png" width="220" alt="Inicio"><br>Inicio</td>
     <td align="center"><img src="docs/screenshots/mapa.png" width="220" alt="Mapa"><br>Mapa</td>
-    <td align="center"><img src="docs/screenshots/categoria.png" width="220" alt="Categoría"><br>Cafés para trabajar</td>
+    <td align="center"><img src="docs/screenshots/categoria.png" width="220" alt="Categoría"><br>Categoría: veggie</td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/detalle.png" width="220" alt="Detalle"><br>Detalle</td>
     <td align="center"><img src="docs/screenshots/detalle-comunidad.png" width="220" alt="Datos de la comunidad"><br>Datos de la comunidad</td>
-    <td align="center"><img src="docs/screenshots/resenas.png" width="220" alt="Reseñas"><br>Reseñas</td>
+    <td align="center"><img src="docs/screenshots/buscar.png" width="220" alt="Buscador"><br>Buscador</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/escribir-resena.png" width="220" alt="Escribir reseña"><br>Escribir una reseña</td>
-    <td align="center"><img src="docs/screenshots/zona.png" width="220" alt="Elegir zona"><br>Elegir zona</td>
+    <td align="center"><img src="docs/screenshots/escribir-resena-1.png" width="220" alt="Escribir reseña: puntajes"><br>Reseña: puntajes</td>
+    <td align="center"><img src="docs/screenshots/escribir-resena-2.png" width="220" alt="Escribir reseña: datos de la comunidad"><br>Reseña: datos para la comunidad</td>
     <td align="center"><img src="docs/screenshots/cuenta.png" width="220" alt="Mi cuenta"><br>Mi cuenta</td>
   </tr>
 </table>
