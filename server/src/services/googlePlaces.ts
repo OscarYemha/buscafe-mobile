@@ -263,11 +263,12 @@ type SearchCircle = { center: NearbySearchPoint; radius: number };
 const distanceMeters = (a: NearbySearchPoint, b: NearbySearchPoint) =>
     calculateDistanceKm(a.latitude, a.longitude, b.latitude, b.longitude) * 1000;
 
-/** Distancia del centro del círculo al último (el más lejano) de lo que devolvió Google. */
+/** Distancia del centro del círculo al más lejano de lo que devolvió Google. */
 function farthestResultMeters(circle: SearchCircle, places: GooglePlace[]): number
 {
-    const farthest = places[places.length - 1]?.location;
-    return farthest ? distanceMeters(circle.center, farthest) : 0;
+    return Math.max(0, ...places.map((place) =>
+        place.location ? distanceMeters(circle.center, place.location) : 0
+    ));
 }
 
 /*
@@ -293,16 +294,27 @@ function circlesToComplete(
 
 export type NearbySearchResult = {
     places: GooglePlace[];
-    /** Hasta dónde se buscó: SEARCH_RADIUS_KM o menos en zonas muy densas. */
+    /** Hasta dónde están todos: SEARCH_RADIUS_KM o menos en zonas densas. */
     radiusMeters: number;
+    /** Hay más cafés más lejos: se pueden pedir con `expanded`. */
+    canExpand: boolean;
 };
 
 /*
- * Cafés cercanos, completos hasta un radio que se adapta a la densidad:
+ * Cafés cercanos, completos hasta un radio que se adapta a la densidad.
  *
- * 1. Una llamada con el círculo de SEARCH_RADIUS_KM. Si Google devuelve
- *    menos de NEARBY_MAX_RESULTS, están todos: listo, radio completo.
- * 2. Si devuelve el máximo, la zona es densa, y cubrir el radio completo
+ * Cada llamada a Google cuesta (USD 0,04 pasados los 1.000 gratis del mes,
+ * nov 2026), así que por defecto se hace una sola:
+ *
+ * 1. Una llamada con el círculo de SEARCH_RADIUS_KM, ordenada por
+ *    distancia. Si Google devuelve menos de NEARBY_MAX_RESULTS, están
+ *    todos: listo, radio completo. Si devuelve el máximo, esos 20 son
+ *    todos los que hay hasta la distancia del más lejano: ese es el radio,
+ *    y canExpand avisa que hay más.
+ *
+ * Con `expanded` (la persona tocó "Buscar más lejos"), en zona densa sigue:
+ *
+ * 2. Cubrir el radio completo
  *    pediría decenas de llamadas (en el Obelisco, los 20 más cercanos están
  *    a menos de 200 m). Se achica el radio a DENSE_RADIUS_FACTOR veces la
  *    distancia del café número 20 (con SEARCH_RADIUS_KM de máximo) y se
@@ -318,7 +330,8 @@ export type NearbySearchResult = {
  */
 export async function searchCafesNearby(
     latitude: number,
-    longitude: number
+    longitude: number,
+    { expanded = false }: { expanded?: boolean } = {}
 ): Promise<NearbySearchResult> {
     const overrides = await loadPlaceOverrides();
     const center = { latitude, longitude };
@@ -327,12 +340,17 @@ export async function searchCafesNearby(
 
     const first = await searchNearbyAtPoint(center, maxRadiusMeters);
     const results = [first];
+    const isDense = first.length >= NEARBY_MAX_RESULTS;
 
-    if (first.length >= NEARBY_MAX_RESULTS)
+    if (isDense && !expanded)
     {
-        const farthestMeters = first[first.length - 1]?.location
-            ? farthestResultMeters({ center, radius: maxRadiusMeters }, first)
-            : maxRadiusMeters;
+        radiusMeters = farthestResultMeters({ center, radius: maxRadiusMeters }, first) || maxRadiusMeters;
+    }
+
+    if (isDense && expanded)
+    {
+        const farthestMeters =
+            farthestResultMeters({ center, radius: maxRadiusMeters }, first) || maxRadiusMeters;
 
         radiusMeters = Math.min(maxRadiusMeters, DENSE_RADIUS_FACTOR * farthestMeters);
 
@@ -379,7 +397,11 @@ export async function searchCafesNearby(
         shouldShowPlace(place, overrides)
     );
 
-    return { places, radiusMeters };
+    return {
+        places,
+        radiusMeters,
+        canExpand: isDense && !expanded && radiusMeters < maxRadiusMeters,
+    };
 }
 
 async function searchPlacesByQuery(

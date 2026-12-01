@@ -246,14 +246,30 @@ describe('searchCafesNearby: búsqueda adaptativa', () =>
     {
         const fetchMock = mockGoogle(() => [cafeAt('a', 100), cafeAt('b', 400), cafeAt('c', 900)]);
 
-        const { places, radiusMeters } = await searchCafesNearby(CENTER.latitude, CENTER.longitude);
+        const { places, radiusMeters, canExpand } = await searchCafesNearby(CENTER.latitude, CENTER.longitude);
 
         expect(fetchMock).toHaveBeenCalledTimes(1);
         expect(places.map((place) => place.id).sort()).toEqual(['a', 'b', 'c']);
         expect(radiusMeters).toBe(1000);
+        // Ya está todo el kilómetro: no hay "Buscar más lejos".
+        expect(canExpand).toBe(false);
     });
 
-    it('zona densa: achica el radio a 1,8 veces la distancia del café 20 y suma los 6 de alrededor', async () =>
+    it('zona densa, por defecto: una sola llamada, radio hasta el café 20 y avisa que hay más', async () =>
+    {
+        const fetchMock = mockGoogle(() =>
+            Array.from({ length: NEARBY_MAX_RESULTS }, (_, i) => cafeAt(`p${i}`, 10 * (i + 1)))
+        );
+
+        const { places, radiusMeters, canExpand } = await searchCafesNearby(CENTER.latitude, CENTER.longitude);
+
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(radiusMeters).toBeCloseTo(200, 0);
+        expect(places).toHaveLength(NEARBY_MAX_RESULTS);
+        expect(canExpand).toBe(true);
+    });
+
+    it('zona densa, expandida: achica el radio a 1,8 veces la distancia del café 20 y suma los 6 de alrededor', async () =>
     {
         // Los 20 más cercanos llegan hasta 200 m: radio 360 m, círculos chicos de 180 m.
         const fetchMock = mockGoogle((radius, call) =>
@@ -262,7 +278,7 @@ describe('searchCafesNearby: búsqueda adaptativa', () =>
                 : [cafeAt(`extra${call}`, 300), cafeAt(`lejos${call}`, 600)]
         );
 
-        const { places, radiusMeters } = await searchCafesNearby(CENTER.latitude, CENTER.longitude);
+        const { places, radiusMeters } = await searchCafesNearby(CENTER.latitude, CENTER.longitude, { expanded: true });
 
         expect(radiusMeters).toBeCloseTo(DENSE_RADIUS_FACTOR * 200, 0);
         // El del centro ya vino en la primera (200 m >= 360/2): 1 + 6.
@@ -290,7 +306,7 @@ describe('searchCafesNearby: búsqueda adaptativa', () =>
             return [];
         });
 
-        const { places } = await searchCafesNearby(CENTER.latitude, CENTER.longitude);
+        const { places } = await searchCafesNearby(CENTER.latitude, CENTER.longitude, { expanded: true });
 
         const radii = fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body).locationRestriction.circle.radius);
         // 1 + 6 círculos chicos + 6 del segundo nivel (radio R/4): el del
@@ -308,14 +324,14 @@ describe('searchCafesNearby: búsqueda adaptativa', () =>
             Array.from({ length: NEARBY_MAX_RESULTS }, (_, i) => cafeAt(`c${call}-${i}`, 10 * (i + 1)))
         );
 
-        await searchCafesNearby(CENTER.latitude, CENTER.longitude);
+        await searchCafesNearby(CENTER.latitude, CENTER.longitude, { expanded: true });
 
         const radii = fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body).locationRestriction.circle.radius);
         expect(Math.min(...radii)).toBeGreaterThan((DENSE_RADIUS_FACTOR * 200) / 4 - 1);
         expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(1 + 6 + 6 * 7);
     });
 
-    it('densidad media: el radio se queda en 1 km (máximo)', async () =>
+    it('densidad media, expandida: el radio se queda en 1 km (máximo)', async () =>
     {
         // Los 20 más cercanos llegan hasta 700 m: 1,8 × 700 > 1000.
         mockGoogle((radius) =>
@@ -324,7 +340,7 @@ describe('searchCafesNearby: búsqueda adaptativa', () =>
                 : []
         );
 
-        const { radiusMeters } = await searchCafesNearby(CENTER.latitude, CENTER.longitude);
+        const { radiusMeters } = await searchCafesNearby(CENTER.latitude, CENTER.longitude, { expanded: true });
 
         expect(radiusMeters).toBe(1000);
     });

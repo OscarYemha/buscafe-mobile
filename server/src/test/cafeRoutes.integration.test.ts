@@ -45,7 +45,7 @@ vi.mock('../services/googlePlaces.js', async (importOriginal) => ({
     searchCafesNearby: async (...args: unknown[]) =>
     {
         const result = await google.searchCafesNearby(...args);
-        return Array.isArray(result) ? { places: result, radiusMeters: 1000 } : result;
+        return Array.isArray(result) ? { places: result, radiusMeters: 1000, canExpand: false } : result;
     },
 }));
 vi.mock('../services/cafeStats.js', () => stats);
@@ -127,7 +127,7 @@ describe('GET /cafes/nearby', () =>
         expect(res.body.map((cafe: { googlePlaceId: string }) => cafe.googlePlaceId)).toEqual(['cerca', 'lejos']);
         expect(res.body[0].distanceKm).toBeLessThan(0.1);
         expect(res.body[1].distanceKm).toBeCloseTo(5, 0);
-        expect(google.searchCafesNearby).toHaveBeenCalledWith(OBELISCO.latitude, OBELISCO.longitude);
+        expect(google.searchCafesNearby).toHaveBeenCalledWith(OBELISCO.latitude, OBELISCO.longitude, { expanded: false });
     });
 
     it('descarta los lugares de Google sin nombre, dirección o ubicación', async () =>
@@ -284,12 +284,23 @@ describe('GET /cafes/nearby', () =>
 
     it('dice hasta dónde buscó en el encabezado X-Search-Radius-Meters', async () =>
     {
-        google.searchCafesNearby.mockResolvedValue({ places: [place('uno', OBELISCO)], radiusMeters: 291.6 });
+        google.searchCafesNearby.mockResolvedValue({ places: [place('uno', OBELISCO)], radiusMeters: 291.6, canExpand: true });
 
         const res = await get('/cafes/nearby?latitude=-34.6&longitude=-58.38');
 
         expect(res.headers['x-search-radius-meters']).toBe('292');
+        expect(res.headers['x-search-can-expand']).toBe('true');
         expect(res.body).toHaveLength(1);
+    });
+
+    it('con expanded=true pide la búsqueda completa', async () =>
+    {
+        google.searchCafesNearby.mockResolvedValue({ places: [], radiusMeters: 360, canExpand: false });
+
+        const res = await get('/cafes/nearby?latitude=-34.6&longitude=-58.38&expanded=true');
+
+        expect(google.searchCafesNearby).toHaveBeenCalledWith(-34.6, -58.38, { expanded: true });
+        expect(res.headers['x-search-can-expand']).toBe('false');
     });
 
     it('500 si falla Google', async () =>
