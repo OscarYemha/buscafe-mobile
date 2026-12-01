@@ -1,5 +1,4 @@
 import prisma from '../lib/prisma.js';
-import { sendAdminNotice } from './email.js';
 
 /*
  * Tope diario de llamadas pagas a Google Places (búsqueda de cercanos, por
@@ -60,6 +59,11 @@ async function notifyLimitReached(day: Date, limit: number, now: Date)
     {
         return;
     }
+
+    // Import diferido: googlePlaces carga este módulo, y email.ts exige
+    // RESEND_API_KEY al cargarse (rompería los tests y scripts que buscan
+    // en Google sin configurar el mail).
+    const { sendAdminNotice } = await import('./email.js');
 
     await sendAdminNotice(
         to,
