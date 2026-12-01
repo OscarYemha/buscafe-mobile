@@ -21,12 +21,15 @@ export type NearbyCafesResult = {
     cafes: CafeSummary[];
     /** Hasta dónde buscó el server (menos de 1 km en zonas muy densas); null si no lo dice. */
     radiusMeters: number | null;
+    /** Hay más cafés más lejos: se pueden pedir con `expanded` ("Buscar más lejos"). */
+    canExpand: boolean;
 };
 
 export async function getNearbyCafes(
     latitude: number,
     longitude: number,
-    intent?: string
+    intent?: string,
+    options: { expanded?: boolean } = {}
 ): Promise<NearbyCafesResult>
 {
     const intentQuery =
@@ -34,11 +37,16 @@ export async function getNearbyCafes(
             ? `&intent=${encodeURIComponent(intent)}`
             : '';
 
+    // La búsqueda completa hace hasta 17 llamadas a Google (cada una se
+    // paga): solo cuando la persona la pide.
+    const expandedQuery = options.expanded ? '&expanded=true' : '';
+
     const response = await fetch(
         `${API_URL}/cafes/nearby` +
         `?latitude=${latitude}` +
         `&longitude=${longitude}` +
-        intentQuery
+        intentQuery +
+        expandedQuery
     );
 
     if (!response.ok)
@@ -51,6 +59,7 @@ export async function getNearbyCafes(
     return {
         cafes: await response.json(),
         radiusMeters: Number.isFinite(radius) && radius > 0 ? radius : null,
+        canExpand: response.headers.get('X-Search-Can-Expand') === 'true',
     };
 }
 

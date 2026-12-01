@@ -102,15 +102,21 @@ router.get('/nearby', async (req, res) => {
             });
         }
 
-        const { places: googlePlaces, radiusMeters } =
+        // "Buscar más lejos": la búsqueda completa, que en zonas densas
+        // hace de 7 a 17 llamadas a Google (ver searchCafesNearby).
+        const expanded = req.query.expanded === 'true';
+
+        const { places: googlePlaces, radiusMeters, canExpand } =
             await searchCafesNearby(
                 latitude,
-                longitude
+                longitude,
+                { expanded }
             );
 
-        // Hasta dónde se buscó (menos de 1 km en zonas muy densas). Va en un
-        // encabezado para no cambiar el cuerpo: la app vieja sigue andando.
+        // Hasta dónde están todos y si hay más lejos. Van en encabezados para
+        // no cambiar el cuerpo: la app vieja sigue andando.
         res.set('X-Search-Radius-Meters', String(Math.round(radiusMeters)));
+        res.set('X-Search-Can-Expand', String(canExpand));
 
         const mappedCafes =
             googlePlaces
