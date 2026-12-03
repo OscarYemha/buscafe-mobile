@@ -14,7 +14,7 @@ La comunidad reseña cada lugar con datos que Google no tiene (Wi-Fi, enchufes, 
   <img src="docs/demo/buscafe-demo.gif" width="300" alt="Recorrido por BusCafé: inicio, mapa, categoría veggie, detalle y reseña">
 </p>
 
-Recorrido de 45 segundos: [ver el video completo](docs/demo/buscafe-demo.mp4).
+Recorrido de 47 segundos: [ver el video completo](docs/demo/buscafe-demo.mp4).
 
 > La app está en prueba privada. El APK se va a publicar cuando esté abierta a registros.
 
