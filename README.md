@@ -8,6 +8,16 @@ La comunidad reseña cada lugar con datos que Google no tiene (Wi-Fi, enchufes, 
 
 > Proyecto personal en desarrollo. La app funciona en Android, la API está desplegada y las actualizaciones llegan por aire. Próximo paso: una versión de prueba con otras personas.
 
+## Demo
+
+<p align="center">
+  <img src="docs/demo/buscafe-demo.gif" width="300" alt="Recorrido por BusCafé: inicio, mapa, categoría veggie, detalle y reseña">
+</p>
+
+Recorrido de 47 segundos: [ver el video completo](docs/demo/buscafe-demo.mp4).
+
+> La app está en prueba privada. El APK se va a publicar cuando esté abierta a registros.
+
 ## Capturas
 
 <table>
